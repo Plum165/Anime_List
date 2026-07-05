@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm audit *)",
+      "Bash(npm uninstall *)",
+      "Bash(npm install *)",
+      "Bash(timeout 150 bash -c 'until grep -qi \"finished\\\\|error\\\\|panicked\" /tmp/tauri-dev.log 2>/dev/null; do sleep 3; done')",
+      "Read(//tmp/**)"
+    ]
+  }
+}

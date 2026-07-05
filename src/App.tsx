@@ -1,50 +1,32 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { MainLayout } from "./components/layout/MainLayout";
+import HomePage from "./pages/home";
+import LibraryPage from "./pages/library";
+import FavoritesPage from "./pages/favorites";
+import CollectionsPage from "./pages/collections";
+import StatisticsPage from "./pages/statistics";
+import SearchPage from "./pages/search";
+import ImportPage from "./pages/import";
+import SettingsPage from "./pages/settings";
+import DetailsPage from "./pages/details";
 
 function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
-
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
-
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+    <Routes>
+      <Route element={<MainLayout />}>
+        <Route path="/" element={<Navigate to="/home" replace />} />
+        <Route path="/home" element={<HomePage />} />
+        <Route path="/library" element={<LibraryPage />} />
+        <Route path="/favorites" element={<FavoritesPage />} />
+        <Route path="/collections" element={<CollectionsPage />} />
+        <Route path="/statistics" element={<StatisticsPage />} />
+        <Route path="/search" element={<SearchPage />} />
+        <Route path="/import" element={<ImportPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/details/:id" element={<DetailsPage />} />
+        <Route path="*" element={<Navigate to="/home" replace />} />
+      </Route>
+    </Routes>
   );
 }
 

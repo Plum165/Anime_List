@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "anime_list",
+  "productName": "Anime Vault",
   "version": "0.1.0",
-  "identifier": "com.tauri-app.anime_list",
+  "identifier": "com.animevault.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,9 +12,11 @@
   "app": {
     "windows": [
       {
-        "title": "anime_list",
-        "width": 800,
-        "height": 600
+        "title": "Anime Vault",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 1024,
+        "minHeight": 640
       }
     ],
     "security": {

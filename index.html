@@ -2,9 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tauri + React + Typescript</title>
+    <title>Anime Vault</title>
+    <script>
+      // Set the theme class before first paint to avoid a flash of the wrong theme.
+      (function () {
+        var stored = localStorage.getItem("anime-vault-theme");
+        var theme = stored === "light" ? "light" : "dark";
+        document.documentElement.classList.add(theme);
+      })();
+    </script>
   </head>
 
   <body>

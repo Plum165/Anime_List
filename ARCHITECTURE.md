@@ -2,7 +2,14 @@
 
 A map of the codebase — what's where and why. For run instructions see
 [README.md](./README.md); for `package.json` scripts see
-[SCRIPT.md](./SCRIPT.md).
+[SCRIPT.md](./SCRIPT.md); for phase-by-phase build status see the Roadmap
+section of README.md — it uses the original 9-phase numbering from the
+project's master spec (Phase 4 = import/parsing/DB, Phase 5 = metadata/
+artwork). Note that Phase 4 and Phase 5's metadata-fetching half are built
+*together* in this codebase (season-chain matching against Jikan happens
+during import, since without it there'd be no way to group a franchise's
+seasons into one library card) — only Phase 5's local artwork *file caching*
+is still outstanding; artwork currently loads live from MAL's CDN.
 
 ## Top level
 

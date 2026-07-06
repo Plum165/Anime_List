@@ -4,10 +4,13 @@ A premium, offline-first desktop app for browsing your MyAnimeList export as a
 beautiful personal anime library. Built with Tauri, React, TypeScript, Vite,
 and Tailwind CSS.
 
-> **Status: Phase 1 of 9 — app shell only.** Layout, routing, theming, and
-> empty-state pages are in place. Import, metadata enrichment, the database
-> layer, and every data-driven feature described in the roadmap below are not
-> built yet.
+> **Status: Phases 1, 3, 4, and part of 5 done.** App shell, the Library page
+> (poster grid, sort/filter/search), the import wizard (Excel/CSV parsing,
+> validation, preview, resumable SQLite-backed progress), and Jikan metadata
+> fetching (search + season-chain matching) are all working end-to-end. Local
+> artwork file caching (the rest of Phase 5), the Details/Favorites/
+> Collections pages, Statistics, and Settings are not built yet — see the
+> roadmap below.
 
 ## Prerequisites
 
@@ -63,24 +66,27 @@ See [SCRIPT.md](./SCRIPT.md) for a full reference of every available script.
 
 ```
 src/
-  components/   Reusable UI (layout, navigation, cards, ui primitives, ...)
-  pages/        One folder per route (home, library, details, ...)
+  components/   Reusable UI (layout, navigation, cards, anime, ui primitives, ...)
+  pages/        One folder per route (home, library, details, import, ...)
   hooks/        Shared React hooks
-  services/     External integrations (Jikan API, import parsing) — Phase 2+
-  database/     SQLite client + typed queries — Phase 2+
+  services/     External integrations (Jikan API, import parsing/orchestration)
+  database/     SQLite client + typed queries
+  store/        Zustand store for live import progress
   types/        Shared TypeScript types
   utils/        Small shared utilities
   styles/       Global CSS / Tailwind theme
-src-tauri/      Rust backend, Tauri config, and (later) SQL migrations
+src-tauri/      Rust backend, Tauri config, SQL migrations
 ```
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for a file-by-file map of the codebase.
 
 ## Roadmap
 
 1. **App shell** — layout, sidebar, header, routing, theme *(done)*
-2. Home dashboard with placeholder cards and empty states
-3. Library page, poster grid, search, filters
-4. Import wizard, spreadsheet parsing, local SQLite database
-5. Metadata fetching (Jikan API) and artwork caching
+2. Home dashboard with real data (currently placeholder cards/empty states)
+3. **Library page, poster grid, search, filters** *(done)*
+4. **Import wizard, spreadsheet parsing, local SQLite database** *(done)*
+5. Metadata fetching (Jikan API) *(done)* and artwork caching *(not started — artwork currently loads live from MAL's CDN, nothing is cached to local disk)*
 6. Anime details page, favorites, collections
 7. Statistics dashboard
 8. Settings, cache management, export/backup

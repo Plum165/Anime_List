@@ -81,6 +81,59 @@ export interface CollectionItemRow {
   added_at: string;
 }
 
+export type ArtworkCacheStatus = "pending" | "downloaded" | "failed";
+
+export interface ArtworkCacheRow {
+  id: number;
+  anime_id: number;
+  asset_type: string;
+  remote_url: string;
+  local_path: string | null;
+  file_size_bytes: number | null;
+  status: ArtworkCacheStatus;
+  error_message: string | null;
+  downloaded_at: string | null;
+}
+
+export interface SeasonMemberDetail {
+  member_id: number;
+  season_group_id: number;
+  anime_id: number;
+  sequence_order: number;
+  relation_to_previous: string | null;
+  title: string;
+  title_english: string | null;
+  type: string | null;
+  episodes: number | null;
+  year: number | null;
+  poster_url: string | null;
+  mal_score: number | null;
+}
+
+export interface SeasonGroupDetail {
+  id: number;
+  display_title: string;
+  is_completed: 0 | 1;
+  user_score: number | null;
+  is_favorite: 0 | 1;
+  notes: string | null;
+  tags: string[];
+  representativeAnime: AnimeRow;
+  genres: string[];
+  studios: string[];
+  members: SeasonMemberDetail[];
+}
+
+export interface RecommendationRow {
+  id: number;
+  anime_id: number;
+  recommended_mal_id: number;
+  recommended_title: string;
+  recommended_poster_url: string | null;
+  votes: number;
+  fetched_at: string;
+}
+
 export type ImportJobStatus =
   | "pending"
   | "parsing"
@@ -149,6 +202,7 @@ export interface SeasonGroupCard {
   user_score: number | null;
   is_favorite: 0 | 1;
   poster_url: string | null;
+  local_poster_path: string | null;
   mal_score: number | null;
   episodes: number | null;
   year: number | null;
@@ -171,6 +225,7 @@ export interface LibraryFilters {
   minUserScore?: number;
   minMalScore?: number;
   completedOnly?: boolean;
+  favoriteOnly?: boolean;
 }
 
 export interface LibraryQueryParams {

@@ -15,6 +15,7 @@ interface PosterCardProps {
 
 export function PosterCard({ card, variant = "grid" }: PosterCardProps) {
   const navigate = useNavigate();
+  const posterSrc = card.local_poster_path ?? card.poster_url;
 
   const meta = (
     <div className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
@@ -35,9 +36,9 @@ export function PosterCard({ card, variant = "grid" }: PosterCardProps) {
         className="flex cursor-pointer items-center gap-4 p-3 transition-colors hover:bg-[var(--color-bg-overlay)]"
       >
         <div className="h-16 w-12 shrink-0 overflow-hidden rounded bg-[var(--color-bg-overlay)]">
-          {card.poster_url && (
+          {posterSrc && (
             <img
-              src={card.poster_url}
+              src={posterSrc}
               alt={card.display_title}
               className="h-full w-full object-cover"
               loading="lazy"
@@ -67,9 +68,9 @@ export function PosterCard({ card, variant = "grid" }: PosterCardProps) {
             variant === "compact" ? "aspect-[2/3]" : "aspect-[2/3]",
           )}
         >
-          {card.poster_url && (
+          {posterSrc && (
             <img
-              src={card.poster_url}
+              src={posterSrc}
               alt={card.display_title}
               className="h-full w-full object-cover"
               loading="lazy"

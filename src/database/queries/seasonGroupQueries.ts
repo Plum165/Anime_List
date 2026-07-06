@@ -1,10 +1,14 @@
 import { getDb } from "../client";
 import type {
+  AnimeRow,
   FilterOptions,
   LibraryQueryParams,
   LibrarySortKey,
   SeasonGroupCard,
+  SeasonGroupDetail,
   SeasonGroupMemberRow,
+  SeasonGroupRow,
+  SeasonMemberDetail,
 } from "../types";
 
 /** Returns the season_group_id that already owns this anime, if any. */
@@ -87,7 +91,9 @@ export async function getLibraryCards(
   const db = await getDb();
   const { sortBy = "recently_added", filters = {}, searchQuery } = params;
 
-  let joinClauses = "LEFT JOIN anime a ON a.anime_id = sg.representative_anime_id";
+  let joinClauses = `
+    LEFT JOIN anime a ON a.anime_id = sg.representative_anime_id
+    LEFT JOIN artwork_cache ac ON ac.anime_id = a.anime_id AND ac.asset_type = 'poster' AND ac.status = 'downloaded'`;
   const joinValues: (string | number)[] = [];
 
   if (filters.genre) {
@@ -108,6 +114,9 @@ export async function getLibraryCards(
 
   if (filters.completedOnly) {
     whereClauses.push("sg.is_completed = 1");
+  }
+  if (filters.favoriteOnly) {
+    whereClauses.push("sg.is_favorite = 1");
   }
   if (filters.year) {
     whereClauses.push("a.year = ?");
@@ -140,6 +149,7 @@ export async function getLibraryCards(
       sg.user_score AS user_score,
       sg.is_favorite AS is_favorite,
       a.poster_url AS poster_url,
+      ac.local_path AS local_poster_path,
       a.mal_score AS mal_score,
       a.episodes AS episodes,
       a.year AS year,
@@ -179,5 +189,106 @@ export async function getFilterOptions(): Promise<FilterOptions> {
     genres: genres.map((g) => g.name),
     studios: studios.map((s) => s.name),
     years: years.map((y) => y.year),
+  };
+}
+
+export async function getFavoriteCards(): Promise<SeasonGroupCard[]> {
+  return getLibraryCards({ filters: { favoriteOnly: true } });
+}
+
+export async function toggleFavorite(seasonGroupId: number): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE season_groups SET is_favorite = 1 - is_favorite, updated_at = datetime('now') WHERE id = ?",
+    [seasonGroupId],
+  );
+}
+
+export async function updateNotes(
+  seasonGroupId: number,
+  notes: string,
+): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE season_groups SET notes = ?, updated_at = datetime('now') WHERE id = ?",
+    [notes, seasonGroupId],
+  );
+}
+
+export async function updateTags(
+  seasonGroupId: number,
+  tags: string[],
+): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE season_groups SET tags_json = ?, updated_at = datetime('now') WHERE id = ?",
+    [JSON.stringify(tags), seasonGroupId],
+  );
+}
+
+export async function getSeasonGroupDetail(
+  seasonGroupId: number,
+): Promise<SeasonGroupDetail | null> {
+  const db = await getDb();
+
+  const groups = await db.select<SeasonGroupRow[]>(
+    "SELECT * FROM season_groups WHERE id = ?",
+    [seasonGroupId],
+  );
+  const group = groups[0];
+  if (!group || !group.representative_anime_id) return null;
+
+  const animeRows = await db.select<AnimeRow[]>(
+    "SELECT * FROM anime WHERE anime_id = ?",
+    [group.representative_anime_id],
+  );
+  const representativeAnime = animeRows[0];
+  if (!representativeAnime) return null;
+
+  const genres = await db.select<{ name: string }[]>(
+    `SELECT g.name FROM genres g
+     JOIN anime_genres ag ON ag.genre_id = g.id
+     WHERE ag.anime_id = ?
+     ORDER BY g.name ASC`,
+    [group.representative_anime_id],
+  );
+  const studios = await db.select<{ name: string }[]>(
+    `SELECT s.name FROM studios s
+     JOIN anime_studios ans ON ans.studio_id = s.id
+     WHERE ans.anime_id = ?
+     ORDER BY s.name ASC`,
+    [group.representative_anime_id],
+  );
+
+  const members = await db.select<SeasonMemberDetail[]>(
+    `SELECT
+       m.id AS member_id, m.season_group_id, m.anime_id, m.sequence_order, m.relation_to_previous,
+       a.title, a.title_english, a.type, a.episodes, a.year, a.poster_url, a.mal_score
+     FROM season_group_members m
+     JOIN anime a ON a.anime_id = m.anime_id
+     WHERE m.season_group_id = ?
+     ORDER BY m.sequence_order ASC`,
+    [seasonGroupId],
+  );
+
+  let tags: string[] = [];
+  try {
+    tags = group.tags_json ? JSON.parse(group.tags_json) : [];
+  } catch {
+    tags = [];
+  }
+
+  return {
+    id: group.id,
+    display_title: group.display_title,
+    is_completed: group.is_completed,
+    user_score: group.user_score,
+    is_favorite: group.is_favorite,
+    notes: group.notes,
+    tags,
+    representativeAnime,
+    genres: genres.map((g) => g.name),
+    studios: studios.map((s) => s.name),
+    members,
   };
 }

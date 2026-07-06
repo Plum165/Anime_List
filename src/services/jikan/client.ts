@@ -1,6 +1,12 @@
 import { jikanRateLimiter } from "./rateLimiter";
 import { JikanError } from "./types";
-import type { JikanAnime, JikanFullResponse, JikanSearchResponse } from "./types";
+import type {
+  JikanAnime,
+  JikanFullResponse,
+  JikanRecommendationEntry,
+  JikanRecommendationsResponse,
+  JikanSearchResponse,
+} from "./types";
 
 const BASE_URL = "https://api.jikan.moe/v4";
 const MAX_RETRIES = 5;
@@ -71,5 +77,13 @@ export async function searchAnime(
 export async function getAnimeFull(malId: number): Promise<JikanAnime> {
   const url = `${BASE_URL}/anime/${malId}/full`;
   const response = await requestJson<JikanFullResponse>(url);
+  return response.data;
+}
+
+export async function getRecommendations(
+  malId: number,
+): Promise<JikanRecommendationEntry[]> {
+  const url = `${BASE_URL}/anime/${malId}/recommendations`;
+  const response = await requestJson<JikanRecommendationsResponse>(url);
   return response.data;
 }

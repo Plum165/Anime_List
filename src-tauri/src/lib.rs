@@ -26,6 +26,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0004_settings.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 5,
+            description: "artwork_and_recommendations",
+            sql: include_str!("../migrations/0005_artwork_and_recommendations.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -33,6 +39,7 @@ fn migrations() -> Vec<Migration> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_fs::init())
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations("sqlite:anime_vault.db", migrations())

@@ -63,6 +63,20 @@ export interface JikanFullResponse {
   data: JikanAnime;
 }
 
+export interface JikanRecommendationEntry {
+  entry: {
+    mal_id: number;
+    title: string;
+    images: { jpg: JikanImageVariant; webp: JikanImageVariant };
+  };
+  url: string;
+  votes: number;
+}
+
+export interface JikanRecommendationsResponse {
+  data: JikanRecommendationEntry[];
+}
+
 export class JikanError extends Error {
   status: number;
   retryable: boolean;

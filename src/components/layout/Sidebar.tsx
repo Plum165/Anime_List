@@ -3,9 +3,15 @@ import { ChevronLeft, ChevronRight, Library as LibraryIcon } from "lucide-react"
 import { NAV_ITEMS } from "../../types/navigation";
 import { NavItem } from "../navigation/NavItem";
 import { useUi } from "./UiProvider";
+import { useStorageStats } from "../../hooks/useStorageStats";
+
+function formatMb(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function Sidebar() {
   const { sidebarCollapsed, toggleSidebar } = useUi();
+  const { databaseBytes, artworkBytes } = useStorageStats();
 
   return (
     <motion.aside
@@ -33,8 +39,8 @@ export function Sidebar() {
       <div className="border-t border-[var(--color-border)] px-3 py-4">
         {!sidebarCollapsed && (
           <div className="mb-3 space-y-1 px-1 text-xs text-[var(--color-text-muted)]">
-            <p>Database: 0 MB</p>
-            <p>Artwork cache: 0 MB</p>
+            <p>Database: {formatMb(databaseBytes)}</p>
+            <p>Artwork cache: {formatMb(artworkBytes)}</p>
             <p>Anime Vault v0.1.0</p>
           </div>
         )}

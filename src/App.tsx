@@ -9,6 +9,7 @@ import SearchPage from "./pages/search";
 import ImportPage from "./pages/import";
 import SettingsPage from "./pages/settings";
 import DetailsPage from "./pages/details";
+import CollectionDetailPage from "./pages/collections/detail";
 
 function App() {
   return (
@@ -19,6 +20,7 @@ function App() {
         <Route path="/library" element={<LibraryPage />} />
         <Route path="/favorites" element={<FavoritesPage />} />
         <Route path="/collections" element={<CollectionsPage />} />
+        <Route path="/collections/:id" element={<CollectionDetailPage />} />
         <Route path="/statistics" element={<StatisticsPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/import" element={<ImportPage />} />

@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   SlidersHorizontal,
-  Palette,
   Download,
   HardDrive,
   Database,
   RefreshCw,
   Sparkles,
-  Info,
   LifeBuoy,
+  Sun,
+  Moon,
+  Save,
+  Upload,
+  FileJson,
 } from "lucide-react";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { Card } from "../../components/ui/Card";
@@ -17,16 +20,28 @@ import { ProgressBar } from "../../components/ui/ProgressBar";
 import { getCacheStats, clearArtworkCache } from "../../database/queries/artworkQueries";
 import { runArtworkDownloadQueue, repairArtworkCache } from "../../services/artwork/artworkQueue";
 import { useArtworkCacheStore } from "../../store/artworkCacheStore";
+import { useUi } from "../../components/layout/UiProvider";
+import { useStorageStats } from "../../hooks/useStorageStats";
+import { createBackup, exportLibrary, restoreBackup } from "../../services/backup/backupService";
 
-const SETTINGS_SECTIONS = [
+const PLACEHOLDER_SECTIONS = [
   { icon: SlidersHorizontal, title: "General", description: "Language, startup behavior, defaults." },
-  { icon: Palette, title: "Appearance", description: "Theme, accent color, layout density." },
   { icon: Download, title: "Import", description: "Default import behavior and file handling." },
-  { icon: Database, title: "Database", description: "Database size, export, backup, and restore." },
   { icon: RefreshCw, title: "Metadata", description: "Refresh rate and source for Jikan metadata." },
   { icon: Sparkles, title: "AI", description: "Optional AI-assisted recommendations and tagging." },
-  { icon: Info, title: "About", description: "Version, licenses, and release notes." },
   { icon: LifeBuoy, title: "Support", description: "Report issues or get help." },
+];
+
+const ROADMAP = [
+  "App shell — layout, sidebar, header, routing, theme",
+  "Home dashboard with real data",
+  "Library page, poster grid, search, filters",
+  "Import wizard, spreadsheet parsing, local SQLite database",
+  "Metadata fetching and local artwork caching",
+  "Anime details page, favorites, collections",
+  "Statistics dashboard",
+  "Settings and maintenance (backup, restore, export, theme)",
+  "Polish — animations, accessibility, performance",
 ];
 
 function formatBytes(bytes: number): string {
@@ -85,11 +100,7 @@ function CacheSettingsCard() {
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          disabled={isRunning}
-          onClick={() => runJob(runArtworkDownloadQueue)}
-        >
+        <Button size="sm" disabled={isRunning} onClick={() => runJob(runArtworkDownloadQueue)}>
           Download missing artwork
         </Button>
         <Button
@@ -116,6 +127,128 @@ function CacheSettingsCard() {
   );
 }
 
+function DatabaseToolsCard() {
+  const { databaseBytes } = useStorageStats();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function run(label: string, action: () => Promise<{ status: string; path?: string }>) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await action();
+      if (result.status === "cancelled") {
+        setMessage(null);
+      } else if (result.status === "done" && "path" in result && result.path) {
+        setMessage(`${label} saved to ${result.path}`);
+      } else {
+        setMessage(`${label} complete — please close and reopen Anime Vault.`);
+      }
+    } catch (error) {
+      setMessage(`${label} failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="p-4 sm:col-span-2 lg:col-span-3">
+      <div className="flex items-center gap-3">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-bg-overlay)]">
+          <Database className="h-4 w-4 text-[var(--color-accent-purple)]" />
+        </div>
+        <div>
+          <p className="font-medium text-[var(--color-text-primary)]">Database</p>
+          <p className="text-sm text-[var(--color-text-muted)]">
+            {formatBytes(databaseBytes)}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button size="sm" disabled={busy} onClick={() => run("Backup", createBackup)}>
+          <Save className="h-4 w-4" />
+          Backup
+        </Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => run("Restore", restoreBackup)}>
+          <Upload className="h-4 w-4" />
+          Restore
+        </Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => run("Export", exportLibrary)}>
+          <FileJson className="h-4 w-4" />
+          Export Library
+        </Button>
+      </div>
+
+      {message && (
+        <p className="mt-3 text-xs text-[var(--color-text-muted)]">{message}</p>
+      )}
+    </Card>
+  );
+}
+
+function AppearanceCard() {
+  const { theme, toggleTheme } = useUi();
+
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-3">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-bg-overlay)]">
+          {theme === "dark" ? (
+            <Moon className="h-4 w-4 text-[var(--color-accent-purple)]" />
+          ) : (
+            <Sun className="h-4 w-4 text-[var(--color-accent-purple)]" />
+          )}
+        </div>
+        <p className="font-medium text-[var(--color-text-primary)]">Appearance</p>
+      </div>
+      <p className="mt-2 text-sm text-[var(--color-text-muted)]">Theme</p>
+      <div className="mt-2 flex gap-1 rounded-lg border border-[var(--color-border)] p-1">
+        <Button
+          size="sm"
+          variant={theme === "dark" ? "secondary" : "ghost"}
+          className="flex-1"
+          onClick={() => theme !== "dark" && toggleTheme()}
+        >
+          <Moon className="h-4 w-4" />
+          Dark
+        </Button>
+        <Button
+          size="sm"
+          variant={theme === "light" ? "secondary" : "ghost"}
+          className="flex-1"
+          onClick={() => theme !== "light" && toggleTheme()}
+        >
+          <Sun className="h-4 w-4" />
+          Light
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function AboutCard() {
+  return (
+    <Card className="p-4 sm:col-span-2 lg:col-span-3">
+      <p className="font-medium text-[var(--color-text-primary)]">About Anime Vault</p>
+      <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+        Version 0.1.0 — an offline-first desktop anime library built with
+        Tauri, React, TypeScript, and Tailwind CSS.
+      </p>
+      <p className="mt-3 text-xs font-medium text-[var(--color-text-secondary)]">
+        Roadmap
+      </p>
+      <ol className="mt-1 space-y-1 text-xs text-[var(--color-text-muted)]">
+        {ROADMAP.map((item, i) => (
+          <li key={item}>
+            {i + 1}. {item}
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
 export default function SettingsPage() {
   return (
     <div className="space-y-6">
@@ -124,8 +257,10 @@ export default function SettingsPage() {
         subtitle="Configure Anime Vault to your liking"
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <DatabaseToolsCard />
         <CacheSettingsCard />
-        {SETTINGS_SECTIONS.map(({ icon: Icon, title, description }) => (
+        <AppearanceCard />
+        {PLACEHOLDER_SECTIONS.map(({ icon: Icon, title, description }) => (
           <Card key={title} className="p-4">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-bg-overlay)]">
@@ -140,10 +275,12 @@ export default function SettingsPage() {
             </p>
           </Card>
         ))}
+        <AboutCard />
       </div>
       <p className="text-xs text-[var(--color-text-muted)]">
-        Cache is now functional. The remaining sections are placeholders —
-        they become functional in a future phase.
+        Database, Cache, and Appearance are functional. The remaining
+        sections are placeholders — they become functional in a future
+        phase.
       </p>
     </div>
   );

@@ -18,3 +18,13 @@ export function getDb(): Promise<Database> {
   }
   return dbPromise;
 }
+
+/** Closes the live connection and resets the singleton so a subsequent
+ * getDb() reopens fresh — used before restoring a backup over the live
+ * database file. */
+export async function closeDb(): Promise<void> {
+  if (!dbPromise) return;
+  const db = await dbPromise;
+  await db.close();
+  dbPromise = null;
+}

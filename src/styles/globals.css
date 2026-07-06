@@ -41,6 +41,19 @@
   color-scheme: dark;
 }
 
+:root.light {
+  color-scheme: light;
+
+  --color-bg-base: #f8f7fb;
+  --color-bg-elevated: #ffffff;
+  --color-bg-overlay: #f0eef5;
+  --color-border: #ded9e8;
+
+  --color-text-primary: #1a1625;
+  --color-text-secondary: #4b4458;
+  --color-text-muted: #8b8496;
+}
+
 * {
   border-color: var(--color-border);
 }

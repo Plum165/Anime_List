@@ -85,8 +85,17 @@ export interface ResolveSeasonGroupResult {
 /**
  * Resolves a walked chain into a season_groups row: attaches to an existing
  * group if any chain member already belongs to one (first-writer-wins on the
- * user's watched/score data), otherwise creates a new group. All writes for
- * one chain happen in a single transaction.
+ * user's watched/score data), otherwise creates a new group.
+ *
+ * Deliberately NOT wrapped in a manual BEGIN/COMMIT: tauri-plugin-sql's
+ * execute()/select() each independently acquire-and-release a connection
+ * from an internal pool with no session affinity across calls, so a manual
+ * multi-statement transaction here would risk BEGIN and COMMIT landing on
+ * different physical connections — leaving the BEGIN connection's write lock
+ * open forever. Each write below autocommits individually instead; the
+ * unique constraint on season_group_members.anime_id plus the caller's
+ * per-row retry tracking already make re-running this function safe if a
+ * previous attempt partially completed.
  */
 export async function resolveSeasonGroup(
   chain: JikanAnime[],
@@ -101,55 +110,48 @@ export async function resolveSeasonGroup(
     if (existingGroupId) break;
   }
 
-  await db.execute("BEGIN");
-  try {
-    let seasonGroupId: number;
+  let seasonGroupId: number;
 
-    for (const anime of chain) {
-      await upsertAnime(anime);
-    }
-
-    if (existingGroupId) {
-      seasonGroupId = existingGroupId;
-      for (let i = 0; i < chain.length; i += 1) {
-        const existingMembers = await db.select<{ n: number }[]>(
-          "SELECT COUNT(*) as n FROM season_group_members WHERE anime_id = ?",
-          [chain[i].mal_id],
-        );
-        if (existingMembers[0]?.n) continue;
-        const nextOrder = await db.select<{ max_order: number | null }[]>(
-          "SELECT MAX(sequence_order) as max_order FROM season_group_members WHERE season_group_id = ?",
-          [seasonGroupId],
-        );
-        await addSeasonGroupMember({
-          seasonGroupId,
-          animeId: chain[i].mal_id,
-          sequenceOrder: (nextOrder[0]?.max_order ?? -1) + 1,
-          relationToPrevious: relations[i],
-        });
-      }
-    } else {
-      const representative = pickRepresentative(chain);
-      seasonGroupId = await createSeasonGroup({
-        displayTitle: representative.title,
-        representativeAnimeId: representative.mal_id,
-        isCompleted: userData.isCompleted,
-        userScore: userData.userScore,
-      });
-      for (let i = 0; i < chain.length; i += 1) {
-        await addSeasonGroupMember({
-          seasonGroupId,
-          animeId: chain[i].mal_id,
-          sequenceOrder: i,
-          relationToPrevious: relations[i],
-        });
-      }
-    }
-
-    await db.execute("COMMIT");
-    return { seasonGroupId, isDuplicate: existingGroupId !== null };
-  } catch (error) {
-    await db.execute("ROLLBACK");
-    throw error;
+  for (const anime of chain) {
+    await upsertAnime(anime);
   }
+
+  if (existingGroupId) {
+    seasonGroupId = existingGroupId;
+    for (let i = 0; i < chain.length; i += 1) {
+      const existingMembers = await db.select<{ n: number }[]>(
+        "SELECT COUNT(*) as n FROM season_group_members WHERE anime_id = ?",
+        [chain[i].mal_id],
+      );
+      if (existingMembers[0]?.n) continue;
+      const nextOrder = await db.select<{ max_order: number | null }[]>(
+        "SELECT MAX(sequence_order) as max_order FROM season_group_members WHERE season_group_id = ?",
+        [seasonGroupId],
+      );
+      await addSeasonGroupMember({
+        seasonGroupId,
+        animeId: chain[i].mal_id,
+        sequenceOrder: (nextOrder[0]?.max_order ?? -1) + 1,
+        relationToPrevious: relations[i],
+      });
+    }
+  } else {
+    const representative = pickRepresentative(chain);
+    seasonGroupId = await createSeasonGroup({
+      displayTitle: representative.title,
+      representativeAnimeId: representative.mal_id,
+      isCompleted: userData.isCompleted,
+      userScore: userData.userScore,
+    });
+    for (let i = 0; i < chain.length; i += 1) {
+      await addSeasonGroupMember({
+        seasonGroupId,
+        animeId: chain[i].mal_id,
+        sequenceOrder: i,
+        relationToPrevious: relations[i],
+      });
+    }
+  }
+
+  return { seasonGroupId, isDuplicate: existingGroupId !== null };
 }

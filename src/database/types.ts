@@ -154,3 +154,33 @@ export interface SeasonGroupCard {
   year: number | null;
   season_count: number;
 }
+
+export type LibrarySortKey =
+  | "alphabetical"
+  | "recently_added"
+  | "highest_rated"
+  | "lowest_rated"
+  | "most_episodes"
+  | "release_year"
+  | "popularity";
+
+export interface LibraryFilters {
+  genre?: string;
+  studio?: string;
+  year?: number;
+  minUserScore?: number;
+  minMalScore?: number;
+  completedOnly?: boolean;
+}
+
+export interface LibraryQueryParams {
+  sortBy?: LibrarySortKey;
+  filters?: LibraryFilters;
+  searchQuery?: string;
+}
+
+export interface FilterOptions {
+  genres: string[];
+  studios: string[];
+  years: number[];
+}

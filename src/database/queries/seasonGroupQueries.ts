@@ -1,5 +1,11 @@
 import { getDb } from "../client";
-import type { SeasonGroupCard, SeasonGroupMemberRow } from "../types";
+import type {
+  FilterOptions,
+  LibraryQueryParams,
+  LibrarySortKey,
+  SeasonGroupCard,
+  SeasonGroupMemberRow,
+} from "../types";
 
 /** Returns the season_group_id that already owns this anime, if any. */
 export async function findGroupByAnimeId(
@@ -63,9 +69,70 @@ export async function getSeasonGroupMembers(
   );
 }
 
-export async function getLibraryCards(): Promise<SeasonGroupCard[]> {
+// Whitelisted only — SQL identifiers can't be parameterized, so the sort key
+// must never be interpolated directly from arbitrary input.
+const SORT_ORDER_BY: Record<LibrarySortKey, string> = {
+  alphabetical: "sg.display_title ASC",
+  recently_added: "sg.created_at DESC",
+  highest_rated: "sg.user_score DESC",
+  lowest_rated: "sg.user_score ASC",
+  most_episodes: "a.episodes DESC",
+  release_year: "a.year DESC",
+  popularity: "a.popularity ASC",
+};
+
+export async function getLibraryCards(
+  params: LibraryQueryParams = {},
+): Promise<SeasonGroupCard[]> {
   const db = await getDb();
-  return db.select<SeasonGroupCard[]>(`
+  const { sortBy = "recently_added", filters = {}, searchQuery } = params;
+
+  let joinClauses = "LEFT JOIN anime a ON a.anime_id = sg.representative_anime_id";
+  const joinValues: (string | number)[] = [];
+
+  if (filters.genre) {
+    joinClauses += `
+      JOIN anime_genres fg ON fg.anime_id = sg.representative_anime_id
+      JOIN genres g ON g.id = fg.genre_id AND g.name = ?`;
+    joinValues.push(filters.genre);
+  }
+  if (filters.studio) {
+    joinClauses += `
+      JOIN anime_studios fs ON fs.anime_id = sg.representative_anime_id
+      JOIN studios s ON s.id = fs.studio_id AND s.name = ?`;
+    joinValues.push(filters.studio);
+  }
+
+  const whereClauses: string[] = [];
+  const whereValues: (string | number)[] = [];
+
+  if (filters.completedOnly) {
+    whereClauses.push("sg.is_completed = 1");
+  }
+  if (filters.year) {
+    whereClauses.push("a.year = ?");
+    whereValues.push(filters.year);
+  }
+  if (filters.minUserScore) {
+    whereClauses.push("sg.user_score >= ?");
+    whereValues.push(filters.minUserScore);
+  }
+  if (filters.minMalScore) {
+    whereClauses.push("a.mal_score >= ?");
+    whereValues.push(filters.minMalScore);
+  }
+  if (searchQuery) {
+    whereClauses.push("sg.display_title LIKE ?");
+    whereValues.push(`%${searchQuery}%`);
+  }
+
+  const whereSql = whereClauses.length
+    ? `WHERE ${whereClauses.join(" AND ")}`
+    : "";
+  const orderBySql = SORT_ORDER_BY[sortBy] ?? SORT_ORDER_BY.recently_added;
+
+  return db.select<SeasonGroupCard[]>(
+    `
     SELECT
       sg.id AS id,
       sg.display_title AS display_title,
@@ -78,7 +145,39 @@ export async function getLibraryCards(): Promise<SeasonGroupCard[]> {
       a.year AS year,
       (SELECT COUNT(*) FROM season_group_members m WHERE m.season_group_id = sg.id) AS season_count
     FROM season_groups sg
-    LEFT JOIN anime a ON a.anime_id = sg.representative_anime_id
-    ORDER BY sg.created_at DESC
+    ${joinClauses}
+    ${whereSql}
+    ORDER BY ${orderBySql}
+  `,
+    [...joinValues, ...whereValues],
+  );
+}
+
+export async function getFilterOptions(): Promise<FilterOptions> {
+  const db = await getDb();
+
+  const genres = await db.select<{ name: string }[]>(`
+    SELECT DISTINCT g.name FROM genres g
+    JOIN anime_genres ag ON ag.genre_id = g.id
+    JOIN season_groups sg ON sg.representative_anime_id = ag.anime_id
+    ORDER BY g.name ASC
   `);
+  const studios = await db.select<{ name: string }[]>(`
+    SELECT DISTINCT s.name FROM studios s
+    JOIN anime_studios ans ON ans.studio_id = s.id
+    JOIN season_groups sg ON sg.representative_anime_id = ans.anime_id
+    ORDER BY s.name ASC
+  `);
+  const years = await db.select<{ year: number }[]>(`
+    SELECT DISTINCT a.year FROM anime a
+    JOIN season_groups sg ON sg.representative_anime_id = a.anime_id
+    WHERE a.year IS NOT NULL
+    ORDER BY a.year DESC
+  `);
+
+  return {
+    genres: genres.map((g) => g.name),
+    studios: studios.map((s) => s.name),
+    years: years.map((y) => y.year),
+  };
 }

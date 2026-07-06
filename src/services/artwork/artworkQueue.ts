@@ -65,7 +65,7 @@ export async function repairArtworkCache(
 
   for (const row of rows) {
     const fileExists = await exists(`artwork/${row.anime_id}.jpg`, {
-      baseDir: BaseDirectory.AppLocalData,
+      baseDir: BaseDirectory.AppData,
     });
     if (!fileExists) {
       broken.push({ animeId: row.anime_id, remoteUrl: row.remote_url });

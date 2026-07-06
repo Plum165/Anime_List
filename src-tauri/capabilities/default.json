@@ -15,8 +15,8 @@
     {
       "identifier": "fs:scope",
       "allow": [
-        { "path": "$APPLOCALDATA/artwork" },
-        { "path": "$APPLOCALDATA/artwork/**" }
+        { "path": "$APPDATA/artwork" },
+        { "path": "$APPDATA/artwork/**" }
       ]
     }
   ]

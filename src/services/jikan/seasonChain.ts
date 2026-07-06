@@ -77,6 +77,11 @@ function pickRepresentative(chain: JikanAnime[]): JikanAnime {
   return chain.find((a) => a.type === "TV") ?? chain[0];
 }
 
+/** English title when MAL has one, falling back to the default (often romaji) title. */
+function preferredTitle(anime: JikanAnime): string {
+  return anime.title_english || anime.title;
+}
+
 export interface ResolveSeasonGroupResult {
   seasonGroupId: number;
   isDuplicate: boolean;
@@ -138,7 +143,7 @@ export async function resolveSeasonGroup(
   } else {
     const representative = pickRepresentative(chain);
     seasonGroupId = await createSeasonGroup({
-      displayTitle: representative.title,
+      displayTitle: preferredTitle(representative),
       representativeAnimeId: representative.mal_id,
       isCompleted: userData.isCompleted,
       userScore: userData.userScore,

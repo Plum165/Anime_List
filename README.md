@@ -4,15 +4,17 @@ A premium, offline-first desktop app for browsing your MyAnimeList export as a
 beautiful personal anime library. Built with Tauri, React, TypeScript, Vite,
 and Tailwind CSS.
 
-> **Status: Phases 1, 3, 4, 5, and 6 done.** App shell, the Library page
+> **Status: Phases 1, 3, 4, 5, 6, and 7 done.** App shell, the Library page
 > (poster grid, sort/filter/search), the import wizard (Excel/CSV parsing,
 > validation, preview, resumable SQLite-backed progress), Jikan metadata
 > fetching (search + season-chain matching), local artwork caching (real
 > file downloads, repair, and clear — served via Tauri's asset protocol,
-> works offline once cached), and the Details/Favorites/Collections pages
+> works offline once cached), the Details/Favorites/Collections pages
 > (notes, tags, favoriting, related anime, recommendations, trailers,
-> custom collections) are all working end-to-end. Home dashboard, Statistics,
-> and the rest of Settings are not built yet — see the
+> custom collections), and a real Statistics dashboard (score/genre/studio/
+> release-year charts, completion breakdown, estimated watch time) are all
+> working end-to-end. Home dashboard and the rest of Settings are not built
+> yet — see the
 > roadmap below.
 
 ## Prerequisites
@@ -89,9 +91,9 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for a file-by-file map of the codebase.
 2. Home dashboard with real data (currently placeholder cards/empty states)
 3. **Library page, poster grid, search, filters** *(done)*
 4. **Import wizard, spreadsheet parsing, local SQLite database** *(done)*
-5. **Metadata fetching and local artwork caching** *(done)* — posters download to `$APPLOCALDATA/artwork/`, served via Tauri's asset protocol, with repair/clear actions in Settings
+5. **Metadata fetching and local artwork caching** *(done)* — posters download to `$APPDATA/artwork/` (the same folder the SQLite database lives in), served via Tauri's asset protocol, with repair/clear actions in Settings
 6. **Anime details page, favorites, collections** *(done)* — notes, tags, related anime, recommendations, trailers, custom collections
-7. Statistics dashboard
+7. **Statistics dashboard** *(done)* — score distribution, top genres/studios, library-by-release-year, completion breakdown, estimated watch time; built on `recharts`, following the `dataviz` skill's method (validated sequential color ramp, hover tooltips, `ResponsiveContainer` resizing)
 8. Settings, cache management (artwork cache is done; export/backup/reset are not), and the remaining placeholder sections
 9. Polish — animations, accessibility, performance
 

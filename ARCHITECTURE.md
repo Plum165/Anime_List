@@ -5,10 +5,11 @@ A map of the codebase — what's where and why. For run instructions see
 [SCRIPT.md](./SCRIPT.md); for phase-by-phase build status see the Roadmap
 section of README.md — it uses the original 9-phase numbering from the
 project's master spec (Phase 4 = import/parsing/DB, Phase 5 = metadata/
-artwork, Phase 6 = details/favorites/collections). Note that Phase 4 and
-Phase 5's metadata-fetching half are built *together* in this codebase
-(season-chain matching against Jikan happens during import, since without
-it there'd be no way to group a franchise's seasons into one library card).
+artwork, Phase 6 = details/favorites/collections, Phase 7 = statistics).
+Note that Phase 4 and Phase 5's metadata-fetching half are built *together*
+in this codebase (season-chain matching against Jikan happens during
+import, since without it there'd be no way to group a franchise's seasons
+into one library card).
 
 ## Top level
 
@@ -33,7 +34,8 @@ it there'd be no way to group a franchise's seasons into one library card).
 | `anime/` | `AnimeGrid` — virtualized responsive poster grid backing the Library, Favorites, and Collection-detail pages. |
 | `details/` | `HeroBanner`, `SeasonList`, `RelatedAnimeRow`, `RecommendationsRow`, `TrailerEmbed`, `NotesEditor`, `TagInput` — reusable sections composed by the Details page. |
 | `dialogs/` | `AddToCollectionDialog` — checklist of collections + inline "new collection" create, built on `ui/Dialog`. |
-| `ui/` | Reusable primitives: `Button`, `Card`, `Badge`, `EmptyState`, `SectionTitle`, `ThemeSwitcher`, `SearchBar`, `ProgressBar`, `Dropdown`, `GenreBadge`, `RatingBadge`, `StatusChip`, `Dialog` (portal-rendered modal, Escape/click-outside to close). |
+| `charts/` | `ChartCard` (shared card + `ResponsiveContainer` + empty-state wrapper every chart is built on), `ScoreDistributionChart`, `CategoryBarChart` (generic top-N horizontal bar, reused for both genre and studio analytics), `ReleaseYearChart`, `CompletionStatusChart` (a plain CSS status bar, not Recharts — see the note in that file). Built on `recharts`; palette and interaction choices follow the `dataviz` skill (see Phase 7 in the plan history for the validated color ramp). |
+| `ui/` | Reusable primitives: `Button`, `Card`, `Badge`, `EmptyState`, `SectionTitle`, `ThemeSwitcher`, `SearchBar`, `ProgressBar`, `Dropdown`, `GenreBadge`, `RatingBadge`, `StatusChip`, `StatsCard` (headline-number tile), `Dialog` (portal-rendered modal, Escape/click-outside to close). |
 
 ### `pages/`
 
@@ -48,7 +50,8 @@ One folder per route, each with an `index.tsx` default export wired up in `src/A
 | `favorites/` | Real: `AnimeGrid` filtered to `is_favorite = 1`, same empty-state pattern as Library. |
 | `collections/` | Real: shelf list (name, item count, poster preview) + `create`; `collections/detail.tsx` (route `/collections/:id`) shows one collection's full grid + delete. |
 | `settings/` | Cache section is real (download/repair/clear artwork, live size); the rest (General/Appearance/Import/Database/Metadata/AI/About/Support) are still placeholders. |
-| `search/`, `statistics/` | Placeholders — empty states describing what's coming, no real data wiring yet. |
+| `statistics/` | Real: overview stat tiles + score distribution, top genres/studios, library-by-release-year, and completion-status charts. |
+| `search/` | Placeholder — empty state describing what's coming, no real data wiring yet. |
 
 ### `hooks/`
 
@@ -62,6 +65,7 @@ One folder per route, each with an `index.tsx` default export wired up in `src/A
 | `useFavorites.ts` | Favorited season groups, same `SeasonGroupCard` shape as the Library query. |
 | `useCollections.ts` | Collection shelves (with item count + poster preview) + create/rename/delete. |
 | `useSeasonGroupDetail.ts` | Loads one season group's full detail (representative anime, genres/studios, ordered season members, notes/tags) and exposes favorite/notes/tags/refresh-metadata actions. |
+| `useStatistics.ts` | Fetches every Statistics-page dataset (overview, score/genre/studio/release-year distributions, completion breakdown) in parallel. |
 
 ### `services/`
 
@@ -69,7 +73,7 @@ One folder per route, each with an `index.tsx` default export wired up in `src/A
 | --- | --- |
 | `jikan/` | `client.ts` (Jikan v4 REST wrapper: search, full anime details, recommendations), `rateLimiter.ts` (enforces Jikan's rate limit with backoff), `seasonChain.ts` (walks Prequel/Sequel relations to assemble a franchise's season list, resolves/creates the matching `season_groups` row — writes autocommit individually rather than in a manual transaction, see the note in that file), `types.ts` (Jikan response shapes). |
 | `import/` | `parseSpreadsheet.ts` (reads the user's `.xlsx`/`.csv` export into rows), `validate.ts` (pre-network sanity checks), `importRunner.ts` (orchestrates the match phase and the import/season-chain phase, row by row, resumably). |
-| `artwork/` | `artworkDownloader.ts` (fetches an image, writes it under `$APPLOCALDATA/artwork/` via `@tauri-apps/plugin-fs`, resolves a webview-loadable URL via `convertFileSrc`), `artworkQueue.ts` (bulk download / cache-repair jobs with limited concurrency). |
+| `artwork/` | `artworkDownloader.ts` (fetches an image, writes it under `$APPDATA/artwork/` — the same base directory `tauri-plugin-sql` resolves the database into — via `@tauri-apps/plugin-fs`, resolves a webview-loadable URL via `convertFileSrc`), `artworkQueue.ts` (bulk download / cache-repair jobs with limited concurrency). |
 
 ### `database/`
 
@@ -86,6 +90,7 @@ SQLite access layer — the only place that talks to `@tauri-apps/plugin-sql` di
 | `queries/artworkQueries.ts` | Reads/writes `artwork_cache` — missing-artwork lookup, cache stats, clear. |
 | `queries/recommendationsQueries.ts` | Reads/writes `anime_recommendations` — the Jikan-recommendations cache consumed by the Details page. |
 | `queries/statsQueries.ts` | `getDatabaseSizeBytes()` via `PRAGMA page_count`/`page_size`, for the Sidebar footer. |
+| `queries/statisticsQueries.ts` | Aggregate queries behind the Statistics page — overview stats, score/genre/studio/release-year distributions, completion breakdown. |
 | `queries/settingsQueries.ts` | Thin CRUD stub for the `settings` key/value table — schema exists, no consuming UI yet. |
 
 ### `store/`
@@ -114,7 +119,8 @@ Both stores are UI mirrors only — SQLite is the source of truth for anything t
 | `migrations/0003_import_tracking.sql` | `import_jobs`, `import_rows` — the resumable import backbone. |
 | `migrations/0004_settings.sql` | Key/value `settings` table (not yet consumed by any UI). |
 | `migrations/0005_artwork_and_recommendations.sql` | `artwork_cache` (local poster download tracking) and `anime_recommendations` (Jikan recommendations cache). |
-| `capabilities/default.json` | Tauri permission grants — notably `sql:allow-execute` is required in addition to `sql:default` for any write query (`sql:default` only grants select/load/close); `fs:allow-write-file`/`allow-mkdir`/`allow-exists`/`allow-remove` scoped to `$APPLOCALDATA/artwork/**` back the artwork cache. |
+| `migrations/0006_prefer_english_titles.sql` | One-time backfill: recomputes every existing `season_groups.display_title` to prefer the anime's English title over its default (often romaji) title, matching the forward-fix in `seasonChain.ts`. |
+| `capabilities/default.json` | Tauri permission grants — notably `sql:allow-execute` is required in addition to `sql:default` for any write query (`sql:default` only grants select/load/close); `fs:allow-write-file`/`allow-mkdir`/`allow-exists`/`allow-remove` scoped to `$APPDATA/artwork/**` back the artwork cache — the same base directory `tauri-plugin-sql` resolves the database file into, so everything Anime Vault stores locally lives under one folder. |
 | `tauri.conf.json` | App identity, window size, CSP (`connect-src` allows `api.jikan.moe` + `cdn.myanimelist.net`; `img-src` also allows the `asset:`/`http://asset.localhost` scheme for locally cached posters; `frame-src` allows `youtube.com` for trailer embeds), `security.assetProtocol` enabled and scoped to the artwork folder. |
 | `Cargo.toml` | Rust dependencies — `tauri-plugin-sql` (sqlite feature), `tauri-plugin-fs`, `tauri-plugin-opener`. |
 | `icons/` | App icon set (includes Windows Store tile assets generated alongside the base icons). |
@@ -123,4 +129,8 @@ Both stores are UI mirrors only — SQLite is the source of truth for anything t
 
 One imported spreadsheet row → one `import_rows` entry → (after matching + season-chain walking) → one `season_groups` entry, which may have multiple `season_group_members` if MAL's Prequel/Sequel relations link several entries into one franchise. The Library/Favorites/Collection-detail pages always render one card per `season_groups` row, using its `representative_anime_id` for poster/title/score. `season_groups` also carries the user-facing state added in Phase 6 — `is_favorite`, `notes`, `tags_json` — plus `collection_items` linking season groups into user-created `collections`.
 
-Artwork: `anime.poster_url`/`poster_url_large` are the remote CDN URLs (populated at import time); `artwork_cache` tracks whether each representative anime's poster has been downloaded to `$APPLOCALDATA/artwork/{anime_id}.jpg` and its resolved `local_path` (a `convertFileSrc` asset URL). Every poster-rendering query (`getLibraryCards`, `getFavoriteCards`, `getCollectionItems`) left-joins `artwork_cache` and prefers `local_path` when present, falling back to the remote URL — so the UI works fully offline once a poster is cached, and still works immediately after import before the cache job has run.
+Artwork: `anime.poster_url`/`poster_url_large` are the remote CDN URLs (populated at import time); `artwork_cache` tracks whether each representative anime's poster has been downloaded to `$APPDATA/artwork/{anime_id}.jpg` and its resolved `local_path` (a `convertFileSrc` asset URL). Every poster-rendering query (`getLibraryCards`, `getFavoriteCards`, `getCollectionItems`) left-joins `artwork_cache` and prefers `local_path` when present, falling back to the remote URL — so the UI works fully offline once a poster is cached, and still works immediately after import before the cache job has run.
+
+Titles: `season_groups.display_title` prefers the anime's English title (`anime.title_english`) over its default title, falling back to the default when no English title exists — set at season-group creation time and backfilled for pre-existing data by migration `0006`.
+
+Statistics: every chart on the Statistics page reads from the existing schema directly (no new tables) — score/genre/studio/release-year distributions and the completion breakdown are all plain aggregate queries. The one caveat: there's no "date watched" field anywhere (the source spreadsheet never had one), so "watch time" is a best-effort estimate (episodes × a regex-parsed duration, summed over completed franchises only) and a literal watching-activity timeline isn't possible — the release-year chart uses the anime's *air date* instead, which is real data.

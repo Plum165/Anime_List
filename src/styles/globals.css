@@ -19,6 +19,13 @@
   --color-warning: #f59e0b;
   --color-danger: #ef4444;
 
+  /* Sequential (magnitude) chart ramp — one hue, light -> dark, validated
+     with the dataviz skill's validate_palette.js against the card surface. */
+  --color-chart-seq-1: #d4c2fa;
+  --color-chart-seq-2: #b794f6;
+  --color-chart-seq-3: #8b5cf6;
+  --color-chart-seq-4: #6d3fd1;
+
   --gradient-primary: linear-gradient(
     135deg,
     var(--color-accent-purple),

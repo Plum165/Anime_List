@@ -4,8 +4,12 @@ import {
   getArtworkCacheRow,
   upsertArtworkCache,
 } from "../../database/queries/artworkQueries";
-import { appLocalDataDir, join } from "@tauri-apps/api/path";
+import { appDataDir, join } from "@tauri-apps/api/path";
 
+// tauri-plugin-sql resolves "sqlite:anime_vault.db" against the app's
+// (Roaming) AppData dir, not AppLocalData — artwork uses the same base so
+// everything Anime Vault stores lives under one predictable folder.
+const ARTWORK_BASE_DIR = BaseDirectory.AppData;
 const ARTWORK_DIR = "artwork";
 
 function artworkFileName(animeId: number): string {
@@ -13,14 +17,14 @@ function artworkFileName(animeId: number): string {
 }
 
 async function ensureArtworkDir(): Promise<void> {
-  const dirExists = await exists(ARTWORK_DIR, { baseDir: BaseDirectory.AppLocalData });
+  const dirExists = await exists(ARTWORK_DIR, { baseDir: ARTWORK_BASE_DIR });
   if (!dirExists) {
-    await mkdir(ARTWORK_DIR, { baseDir: BaseDirectory.AppLocalData, recursive: true });
+    await mkdir(ARTWORK_DIR, { baseDir: ARTWORK_BASE_DIR, recursive: true });
   }
 }
 
 async function toLocalAssetUrl(relativePath: string): Promise<string> {
-  const baseDir = await appLocalDataDir();
+  const baseDir = await appDataDir();
   const fullPath = await join(baseDir, relativePath);
   return convertFileSrc(fullPath);
 }
@@ -38,7 +42,7 @@ export async function downloadArtwork(
     }
     const buffer = new Uint8Array(await response.arrayBuffer());
     const relativePath = artworkFileName(animeId);
-    await writeFile(relativePath, buffer, { baseDir: BaseDirectory.AppLocalData });
+    await writeFile(relativePath, buffer, { baseDir: ARTWORK_BASE_DIR });
     const localPath = await toLocalAssetUrl(relativePath);
 
     await upsertArtworkCache({
@@ -67,15 +71,15 @@ export async function getCachedArtworkUrl(animeId: number): Promise<string | nul
   if (!row || row.status !== "downloaded" || !row.local_path) return null;
 
   const fileExists = await exists(artworkFileName(animeId), {
-    baseDir: BaseDirectory.AppLocalData,
+    baseDir: ARTWORK_BASE_DIR,
   });
   return fileExists ? row.local_path : null;
 }
 
 export async function deleteCachedArtwork(animeId: number): Promise<void> {
   const relativePath = artworkFileName(animeId);
-  const fileExists = await exists(relativePath, { baseDir: BaseDirectory.AppLocalData });
+  const fileExists = await exists(relativePath, { baseDir: ARTWORK_BASE_DIR });
   if (fileExists) {
-    await remove(relativePath, { baseDir: BaseDirectory.AppLocalData });
+    await remove(relativePath, { baseDir: ARTWORK_BASE_DIR });
   }
 }

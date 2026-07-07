@@ -24,17 +24,22 @@ async function requestJson<T>(url: string): Promise<T> {
         const retryAfterSeconds = retryAfterHeader
           ? Number(retryAfterHeader)
           : undefined;
-        jikanRateLimiter.reportRateLimited(retryAfterSeconds);
+        jikanRateLimiter.reportFailure(retryAfterSeconds);
         if (attempt >= MAX_RETRIES) {
-          throw new JikanError("Jikan rate limit exceeded", 429, true);
+          throw new JikanError(
+            "MyAnimeList's metadata service is rate-limiting requests right now. Please try again in a moment.",
+            429,
+            true,
+          );
         }
         continue;
       }
 
       if (response.status >= 500) {
+        jikanRateLimiter.reportFailure();
         if (attempt >= MAX_RETRIES) {
           throw new JikanError(
-            `Jikan server error: ${response.status}`,
+            "MyAnimeList's metadata service is temporarily unavailable. Please try again in a moment.",
             response.status,
             true,
           );
@@ -44,7 +49,7 @@ async function requestJson<T>(url: string): Promise<T> {
 
       if (!response.ok) {
         throw new JikanError(
-          `Jikan request failed: ${response.status}`,
+          `MyAnimeList lookup failed (${response.status}).`,
           response.status,
           false,
         );
@@ -56,7 +61,7 @@ async function requestJson<T>(url: string): Promise<T> {
       if (error instanceof JikanError) throw error;
       if (attempt >= MAX_RETRIES) {
         throw new JikanError(
-          error instanceof Error ? error.message : "Jikan request failed",
+          "Couldn't reach MyAnimeList's metadata service. Check your internet connection and try again.",
           0,
           true,
         );

@@ -27,8 +27,8 @@ type Task<T> = {
 
 /**
  * Queue enforcing Jikan's rate limits. Callers push work via `schedule`; on a
- * 429 response, call `reportRateLimited` to pause the queue with exponential
- * backoff before the next dispatch is attempted.
+ * 429 or 5xx response, call `reportFailure` to pause the queue with
+ * exponential backoff before the next dispatch is attempted.
  */
 export class JikanRateLimiter {
   private queue: Task<unknown>[] = [];
@@ -36,7 +36,7 @@ export class JikanRateLimiter {
   private lastDispatchAt = 0;
   private processing = false;
   private pausedUntil = 0;
-  private consecutiveRateLimits = 0;
+  private consecutiveFailures = 0;
 
   constructor(
     private readonly config: RateLimiterConfig = DEFAULT_JIKAN_RATE_LIMIT,
@@ -52,19 +52,21 @@ export class JikanRateLimiter {
     });
   }
 
-  reportRateLimited(retryAfterSeconds?: number): void {
-    this.consecutiveRateLimits += 1;
+  /** Call after a 429 or 5xx response to pause the queue with exponential
+   * backoff (honoring `Retry-After` when the server sends one). */
+  reportFailure(retryAfterSeconds?: number): void {
+    this.consecutiveFailures += 1;
     const backoff = retryAfterSeconds
       ? retryAfterSeconds * 1000
       : Math.min(
-          this.config.backoffBaseMs * 2 ** (this.consecutiveRateLimits - 1),
+          this.config.backoffBaseMs * 2 ** (this.consecutiveFailures - 1),
           this.config.backoffMaxMs,
         );
     this.pausedUntil = this.now() + backoff;
   }
 
   reportSuccess(): void {
-    this.consecutiveRateLimits = 0;
+    this.consecutiveFailures = 0;
   }
 
   private async processQueue(): Promise<void> {

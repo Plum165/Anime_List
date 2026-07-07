@@ -5,7 +5,7 @@ import { StatsCard } from "../../components/ui/StatsCard";
 import { ScoreDistributionChart } from "../../components/charts/ScoreDistributionChart";
 import { CategoryBarChart } from "../../components/charts/CategoryBarChart";
 import { ReleaseYearChart } from "../../components/charts/ReleaseYearChart";
-import { CompletionStatusChart } from "../../components/charts/CompletionStatusChart";
+import { WatchStatusChart } from "../../components/charts/WatchStatusChart";
 import { useStatistics } from "../../hooks/useStatistics";
 
 function formatWatchTime(minutes: number): string {
@@ -73,7 +73,7 @@ export default function StatisticsPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ScoreDistributionChart data={stats.scoreDistribution} />
-        <CompletionStatusChart data={stats.completionBreakdown} />
+        <WatchStatusChart data={stats.watchStatusCounts} />
         <CategoryBarChart
           title="Top Genres"
           subtitle="Most common genres in your library"

@@ -5,7 +5,6 @@ import {
   Heart,
   Star,
   BarChart3,
-  Search,
   Download,
   Settings,
 } from "lucide-react";
@@ -22,7 +21,6 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { label: "Favorites", path: "/favorites", icon: Heart },
   { label: "Collections", path: "/collections", icon: Star },
   { label: "Statistics", path: "/statistics", icon: BarChart3 },
-  { label: "Search", path: "/search", icon: Search },
   { label: "Import", path: "/import", icon: Download },
   { label: "Settings", path: "/settings", icon: Settings },
 ];

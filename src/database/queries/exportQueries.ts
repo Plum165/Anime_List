@@ -1,4 +1,5 @@
 import { getDb } from "../client";
+import type { WatchStatus } from "../types";
 
 export interface ExportSeasonMember {
   title: string;
@@ -9,7 +10,7 @@ export interface ExportSeasonMember {
 
 export interface ExportSeasonGroup {
   title: string;
-  isCompleted: boolean;
+  watchStatus: WatchStatus;
   userScore: number | null;
   notes: string | null;
   tags: string[];
@@ -32,12 +33,12 @@ export async function getExportData(): Promise<LibraryExport> {
     {
       id: number;
       display_title: string;
-      is_completed: 0 | 1;
+      watch_status: WatchStatus;
       user_score: number | null;
       notes: string | null;
       tags_json: string | null;
     }[]
-  >("SELECT id, display_title, is_completed, user_score, notes, tags_json FROM season_groups");
+  >("SELECT id, display_title, watch_status, user_score, notes, tags_json FROM season_groups");
 
   const seasonGroups: ExportSeasonGroup[] = [];
 
@@ -60,7 +61,7 @@ export async function getExportData(): Promise<LibraryExport> {
 
     seasonGroups.push({
       title: group.display_title,
-      isCompleted: group.is_completed === 1,
+      watchStatus: group.watch_status,
       userScore: group.user_score,
       notes: group.notes,
       tags,

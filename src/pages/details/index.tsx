@@ -1,6 +1,16 @@
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useState } from "react";
-import { Heart, RefreshCw, ExternalLink, Share2, FolderPlus, Film } from "lucide-react";
+import { ask } from "@tauri-apps/plugin-dialog";
+import {
+  Heart,
+  RefreshCw,
+  ExternalLink,
+  Share2,
+  FolderPlus,
+  Film,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { Button } from "../../components/ui/Button";
@@ -14,7 +24,9 @@ import { TrailerEmbed } from "../../components/details/TrailerEmbed";
 import { NotesEditor } from "../../components/details/NotesEditor";
 import { TagInput } from "../../components/details/TagInput";
 import { AddToCollectionDialog } from "../../components/dialogs/AddToCollectionDialog";
+import { AddEditAnimeDialog } from "../../components/dialogs/AddEditAnimeDialog";
 import { useSeasonGroupDetail } from "../../hooks/useSeasonGroupDetail";
+import { deleteAnimeEntry } from "../../services/manualEntry/manualEntryService";
 import type { JikanAnime } from "../../services/jikan/types";
 
 function parseRelations(rawJson: string | null): JikanAnime["relations"] {
@@ -28,11 +40,26 @@ function parseRelations(rawJson: string | null): JikanAnime["relations"] {
 
 export default function DetailsPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const seasonGroupId = id ? Number(id) : undefined;
-  const { detail, loading, toggleFavorite, saveNotes, saveTags, refreshMetadata } =
+  const { detail, loading, toggleFavorite, saveNotes, saveTags, refreshMetadata, refresh } =
     useSeasonGroupDetail(seasonGroupId);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDelete() {
+    if (!seasonGroupId) return;
+    const confirmed = await ask(
+      "This permanently removes this anime from your library. This cannot be undone. Continue?",
+      { title: "Delete Anime", kind: "warning" },
+    );
+    if (!confirmed) return;
+    setDeleting(true);
+    await deleteAnimeEntry(seasonGroupId);
+    navigate("/library");
+  }
 
   if (loading) return null;
 
@@ -100,6 +127,14 @@ export default function DetailsPage() {
           <FolderPlus className="h-4 w-4" />
           Add to Collection
         </Button>
+        <Button variant="outline" onClick={() => setEditDialogOpen(true)}>
+          <Pencil className="h-4 w-4" />
+          Edit
+        </Button>
+        <Button variant="outline" disabled={deleting} onClick={handleDelete}>
+          <Trash2 className="h-4 w-4" />
+          {deleting ? "Deleting..." : "Delete"}
+        </Button>
       </div>
 
       {anime.synopsis && (
@@ -133,6 +168,13 @@ export default function DetailsPage() {
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         seasonGroupId={detail.id}
+      />
+
+      <AddEditAnimeDialog
+        open={editDialogOpen}
+        onClose={() => setEditDialogOpen(false)}
+        seasonGroupId={detail.id}
+        onSaved={() => refresh()}
       />
     </div>
   );

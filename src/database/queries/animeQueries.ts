@@ -11,6 +11,49 @@ export async function getAnimeById(animeId: number): Promise<AnimeRow | null> {
   return rows[0] ?? null;
 }
 
+/** Real MAL ids are always positive, so manually-created entries (no Jikan
+ * match) use negative synthetic ids, guaranteed never to collide. */
+export async function getNextSyntheticAnimeId(): Promise<number> {
+  const db = await getDb();
+  const rows = await db.select<{ minId: number | null }[]>(
+    "SELECT MIN(anime_id) AS minId FROM anime WHERE anime_id < 0",
+  );
+  const min = rows[0]?.minId;
+  return min == null ? -1 : min - 1;
+}
+
+/** Inserts a bare manually-created anime row (no Jikan data at all). */
+export async function createManualAnimeRow(params: {
+  animeId: number;
+  title: string;
+  episodes: number | null;
+}): Promise<void> {
+  const db = await getDb();
+  const now = new Date().toISOString();
+  await db.execute(
+    `INSERT INTO anime (anime_id, title, episodes, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    [params.animeId, params.title, params.episodes, now, now],
+  );
+}
+
+/** Updates title/episodes on a manually-created (synthetic id) anime row. */
+export async function updateManualAnimeRow(
+  animeId: number,
+  params: { title: string; episodes: number | null },
+): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE anime SET title = ?, episodes = ?, updated_at = datetime('now') WHERE anime_id = ?",
+    [params.title, params.episodes, animeId],
+  );
+}
+
+export async function deleteAnimeRow(animeId: number): Promise<void> {
+  const db = await getDb();
+  await db.execute("DELETE FROM anime WHERE anime_id = ?", [animeId]);
+}
+
 /** Inserts or refreshes an anime's cached Jikan data, plus its genres/studios. */
 export async function upsertAnime(anime: JikanAnime): Promise<void> {
   const db = await getDb();

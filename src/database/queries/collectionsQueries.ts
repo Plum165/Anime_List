@@ -86,7 +86,7 @@ export async function getCollectionItems(
     SELECT
       sg.id AS id,
       sg.display_title AS display_title,
-      sg.is_completed AS is_completed,
+      sg.watch_status AS watch_status,
       sg.user_score AS user_score,
       sg.is_favorite AS is_favorite,
       a.poster_url AS poster_url,

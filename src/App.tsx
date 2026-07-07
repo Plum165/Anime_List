@@ -5,7 +5,6 @@ import LibraryPage from "./pages/library";
 import FavoritesPage from "./pages/favorites";
 import CollectionsPage from "./pages/collections";
 import StatisticsPage from "./pages/statistics";
-import SearchPage from "./pages/search";
 import ImportPage from "./pages/import";
 import SettingsPage from "./pages/settings";
 import DetailsPage from "./pages/details";
@@ -22,7 +21,6 @@ function App() {
         <Route path="/collections" element={<CollectionsPage />} />
         <Route path="/collections/:id" element={<CollectionDetailPage />} />
         <Route path="/statistics" element={<StatisticsPage />} />
-        <Route path="/search" element={<SearchPage />} />
         <Route path="/import" element={<ImportPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/details/:id" element={<DetailsPage />} />

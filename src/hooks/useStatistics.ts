@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import {
-  getCompletionBreakdown,
   getGenreDistribution,
   getOverviewStats,
   getReleaseYearDistribution,
   getScoreDistribution,
   getStudioDistribution,
+  getWatchStatusCounts,
   type CategoryCount,
-  type CompletionBreakdown,
   type OverviewStats,
   type ScoreBucket,
+  type WatchStatusCounts,
   type YearCount,
 } from "../database/queries/statisticsQueries";
 
@@ -19,7 +19,7 @@ interface Statistics {
   genreDistribution: CategoryCount[];
   studioDistribution: CategoryCount[];
   releaseYearDistribution: YearCount[];
-  completionBreakdown: CompletionBreakdown;
+  watchStatusCounts: WatchStatusCounts;
 }
 
 const EMPTY: Statistics = {
@@ -34,7 +34,13 @@ const EMPTY: Statistics = {
   genreDistribution: [],
   studioDistribution: [],
   releaseYearDistribution: [],
-  completionBreakdown: { completed: 0, notCompleted: 0 },
+  watchStatusCounts: {
+    watching: 0,
+    completed: 0,
+    plan_to_watch: 0,
+    dropped: 0,
+    on_hold: 0,
+  },
 };
 
 export function useStatistics() {
@@ -45,14 +51,14 @@ export function useStatistics() {
     let cancelled = false;
 
     async function load() {
-      const [overview, scoreDistribution, genreDistribution, studioDistribution, releaseYearDistribution, completionBreakdown] =
+      const [overview, scoreDistribution, genreDistribution, studioDistribution, releaseYearDistribution, watchStatusCounts] =
         await Promise.all([
           getOverviewStats(),
           getScoreDistribution(),
           getGenreDistribution(),
           getStudioDistribution(),
           getReleaseYearDistribution(),
-          getCompletionBreakdown(),
+          getWatchStatusCounts(),
         ]);
       if (!cancelled) {
         setStats({
@@ -61,7 +67,7 @@ export function useStatistics() {
           genreDistribution,
           studioDistribution,
           releaseYearDistribution,
-          completionBreakdown,
+          watchStatusCounts,
         });
         setLoading(false);
       }

@@ -1,5 +1,6 @@
 import { getDb } from "../client";
 import { parseDurationMinutes } from "../../utils/parseDuration";
+import type { WatchStatus } from "../types";
 
 export interface OverviewStats {
   totalAnime: number;
@@ -17,7 +18,7 @@ export async function getOverviewStats(): Promise<OverviewStats> {
   >(`
     SELECT
       COUNT(*) AS totalAnime,
-      SUM(CASE WHEN is_completed = 1 THEN 1 ELSE 0 END) AS completedCount,
+      SUM(CASE WHEN watch_status = 'completed' THEN 1 ELSE 0 END) AS completedCount,
       AVG(user_score) AS averageUserScore
     FROM season_groups
   `);
@@ -36,7 +37,7 @@ export async function getOverviewStats(): Promise<OverviewStats> {
     FROM season_groups sg
     JOIN season_group_members m ON m.season_group_id = sg.id
     JOIN anime a ON a.anime_id = m.anime_id
-    WHERE sg.is_completed = 1
+    WHERE sg.watch_status = 'completed'
   `);
   const estimatedWatchMinutes = completedMemberRows.reduce(
     (sum, row) => sum + (row.episodes ?? 0) * parseDurationMinutes(row.duration),
@@ -126,20 +127,26 @@ export async function getReleaseYearDistribution(): Promise<YearCount[]> {
   `);
 }
 
-export interface CompletionBreakdown {
-  completed: number;
-  notCompleted: number;
-}
+export type WatchStatusCounts = Record<WatchStatus, number>;
 
-export async function getCompletionBreakdown(): Promise<CompletionBreakdown> {
+const EMPTY_WATCH_STATUS_COUNTS: WatchStatusCounts = {
+  watching: 0,
+  completed: 0,
+  plan_to_watch: 0,
+  dropped: 0,
+  on_hold: 0,
+};
+
+export async function getWatchStatusCounts(): Promise<WatchStatusCounts> {
   const db = await getDb();
-  const [{ completed, notCompleted }] = await db.select<
-    { completed: number; notCompleted: number }[]
-  >(`
-    SELECT
-      SUM(CASE WHEN is_completed = 1 THEN 1 ELSE 0 END) AS completed,
-      SUM(CASE WHEN is_completed = 0 THEN 1 ELSE 0 END) AS notCompleted
+  const rows = await db.select<{ watch_status: WatchStatus; count: number }[]>(`
+    SELECT watch_status, COUNT(*) AS count
     FROM season_groups
+    GROUP BY watch_status
   `);
-  return { completed, notCompleted };
+  const counts = { ...EMPTY_WATCH_STATUS_COUNTS };
+  for (const row of rows) {
+    counts[row.watch_status] = row.count;
+  }
+  return counts;
 }

@@ -4,19 +4,23 @@ A premium, offline-first desktop app for browsing your MyAnimeList export as a
 beautiful personal anime library. Built with Tauri, React, TypeScript, Vite,
 and Tailwind CSS.
 
-> **Status: Phases 1, 3, 4, 5, 6, 7, and 8 done.** App shell, the Library page
-> (poster grid, sort/filter/search), the import wizard (Excel/CSV parsing,
-> validation, preview, resumable SQLite-backed progress), Jikan metadata
-> fetching (search + season-chain matching), local artwork caching (real
-> file downloads, repair, and clear — served via Tauri's asset protocol,
-> works offline once cached), the Details/Favorites/Collections pages
-> (notes, tags, favoriting, related anime, recommendations, trailers,
-> custom collections), a real Statistics dashboard (score/genre/studio/
-> release-year charts, completion breakdown, estimated watch time), and
-> Settings' Database tools (backup/restore/export), Cache management, and a
-> real working light/dark theme are all working end-to-end. Only the Home
-> dashboard and a handful of Settings placeholders (General/Import/
-> Metadata/AI/Support) are not built yet — see the roadmap below.
+> **Status: feature-complete.** App shell, a real Home dashboard (Continue
+> Watching, Recently Added, overview stats, quick actions), the Library page
+> (poster grid, sort/filter/search, a 5-state watch-status filter with live
+> counts, manual Add/Edit/Delete Anime), the import wizard (Excel/CSV
+> parsing, validation, preview, resumable SQLite-backed progress), Jikan
+> metadata fetching (search + season-chain matching), local artwork caching
+> (real file downloads, repair, and clear — served via Tauri's asset
+> protocol, works offline once cached), the Details/Favorites/Collections
+> pages (notes, tags, favoriting, related anime, recommendations, trailers,
+> custom collections, auto-updating "smart" collections keyed off watch
+> status, edit/delete), a real Statistics dashboard (score/genre/studio/
+> release-year charts, a 5-way watch-status breakdown, estimated watch
+> time), and Settings' Database tools (backup/restore/export), Cache
+> management, and a real working light/dark theme are all working
+> end-to-end. The unfinished Search page and placeholder Settings sections
+> (General/Import/Metadata/AI/Support) have been removed rather than shipped
+> half-built.
 
 ## Prerequisites
 
@@ -89,14 +93,15 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for a file-by-file map of the codebase.
 ## Roadmap
 
 1. **App shell** — layout, sidebar, header, routing, theme *(done)*
-2. Home dashboard with real data (currently placeholder cards/empty states)
-3. **Library page, poster grid, search, filters** *(done)*
+2. **Home dashboard with real data** *(done)* — Continue Watching, Recently Added, overview stat tiles, quick actions (Add Anime, Import List, Open Library)
+3. **Library page, poster grid, search, filters** *(done)* — includes a watch-status filter/sort and manual Add Anime
 4. **Import wizard, spreadsheet parsing, local SQLite database** *(done)*
 5. **Metadata fetching and local artwork caching** *(done)* — posters download to `$APPDATA/artwork/` (the same folder the SQLite database lives in), served via Tauri's asset protocol, with repair/clear actions in Settings
-6. **Anime details page, favorites, collections** *(done)* — notes, tags, related anime, recommendations, trailers, custom collections
-7. **Statistics dashboard** *(done)* — score distribution, top genres/studios, library-by-release-year, completion breakdown, estimated watch time; built on `recharts`, following the `dataviz` skill's method (validated sequential color ramp, hover tooltips, `ResponsiveContainer` resizing)
-8. **Settings & maintenance** *(done)* — Database tools (backup/restore/export via native file dialogs, `tauri-plugin-dialog`), Cache management, and a real working Dark/Light theme (previously the toggle had no visual effect — every color token now has a `:root.light` override). General/Import/Metadata/AI/Support remain placeholders — none have a concrete feature attached to them yet
-9. Polish — animations, accessibility, performance
+6. **Anime details page, favorites, collections** *(done)* — notes, tags, related anime, recommendations, trailers, custom collections, auto-updating "smart" collections by watch status, edit/delete
+7. **Statistics dashboard** *(done)* — score distribution, top genres/studios, library-by-release-year, a 5-way watch-status breakdown, estimated watch time; built on `recharts`, following the `dataviz` skill's method (validated sequential color ramp, hover tooltips, `ResponsiveContainer` resizing)
+8. **Settings & maintenance** *(done)* — Database tools (backup/restore/export via native file dialogs, `tauri-plugin-dialog`), Cache management, and a real working Dark/Light theme (previously the toggle had no visual effect — every color token now has a `:root.light` override). Placeholder sections with no concrete feature (General/Import/Metadata/AI/Support) and the unfinished Search page were removed rather than left half-built
+9. **Manual Add/Edit/Delete Anime, watch-status taxonomy, and a Library poster-grid layout fix** *(done)* — a real 5-state watch status (Watching/Completed/Plan to Watch/Dropped/On Hold) replacing the earlier binary Watched flag, an "Add Anime" workflow with an optional MAL-match step, and a fix for posters overlapping at certain window widths
+10. Polish — animations, accessibility, performance
 
 ## Running in Docker (frontend preview only)
 

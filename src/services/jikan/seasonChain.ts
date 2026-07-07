@@ -7,6 +7,7 @@ import {
 } from "../../database/queries/seasonGroupQueries";
 import { getAnimeFull } from "./client";
 import type { JikanAnime } from "./types";
+import type { WatchStatus } from "../../database/types";
 
 const MAX_CHAIN_HOPS = 50;
 
@@ -105,7 +106,7 @@ export interface ResolveSeasonGroupResult {
 export async function resolveSeasonGroup(
   chain: JikanAnime[],
   relations: (string | null)[],
-  userData: { isCompleted: boolean; userScore: number | null },
+  userData: { watchStatus: WatchStatus; userScore: number | null },
 ): Promise<ResolveSeasonGroupResult> {
   const db = await getDb();
 
@@ -145,7 +146,7 @@ export async function resolveSeasonGroup(
     seasonGroupId = await createSeasonGroup({
       displayTitle: preferredTitle(representative),
       representativeAnimeId: representative.mal_id,
-      isCompleted: userData.isCompleted,
+      watchStatus: userData.watchStatus,
       userScore: userData.userScore,
     });
     for (let i = 0; i < chain.length; i += 1) {

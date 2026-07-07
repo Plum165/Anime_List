@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  SlidersHorizontal,
-  Download,
   HardDrive,
   Database,
-  RefreshCw,
-  Sparkles,
-  LifeBuoy,
   Sun,
   Moon,
   Save,
@@ -23,14 +18,6 @@ import { useArtworkCacheStore } from "../../store/artworkCacheStore";
 import { useUi } from "../../components/layout/UiProvider";
 import { useStorageStats } from "../../hooks/useStorageStats";
 import { createBackup, exportLibrary, restoreBackup } from "../../services/backup/backupService";
-
-const PLACEHOLDER_SECTIONS = [
-  { icon: SlidersHorizontal, title: "General", description: "Language, startup behavior, defaults." },
-  { icon: Download, title: "Import", description: "Default import behavior and file handling." },
-  { icon: RefreshCw, title: "Metadata", description: "Refresh rate and source for Jikan metadata." },
-  { icon: Sparkles, title: "AI", description: "Optional AI-assisted recommendations and tagging." },
-  { icon: LifeBuoy, title: "Support", description: "Report issues or get help." },
-];
 
 const ROADMAP = [
   "App shell — layout, sidebar, header, routing, theme",
@@ -260,28 +247,8 @@ export default function SettingsPage() {
         <DatabaseToolsCard />
         <CacheSettingsCard />
         <AppearanceCard />
-        {PLACEHOLDER_SECTIONS.map(({ icon: Icon, title, description }) => (
-          <Card key={title} className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-bg-overlay)]">
-                <Icon className="h-4 w-4 text-[var(--color-accent-purple)]" />
-              </div>
-              <p className="font-medium text-[var(--color-text-primary)]">
-                {title}
-              </p>
-            </div>
-            <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-              {description}
-            </p>
-          </Card>
-        ))}
         <AboutCard />
       </div>
-      <p className="text-xs text-[var(--color-text-muted)]">
-        Database, Cache, and Appearance are functional. The remaining
-        sections are placeholders — they become functional in a future
-        phase.
-      </p>
     </div>
   );
 }

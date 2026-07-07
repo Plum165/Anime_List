@@ -9,7 +9,13 @@ import type {
   SeasonGroupMemberRow,
   SeasonGroupRow,
   SeasonMemberDetail,
+  WatchStatus,
 } from "../types";
+
+export async function deleteSeasonGroup(seasonGroupId: number): Promise<void> {
+  const db = await getDb();
+  await db.execute("DELETE FROM season_groups WHERE id = ?", [seasonGroupId]);
+}
 
 /** Returns the season_group_id that already owns this anime, if any. */
 export async function findGroupByAnimeId(
@@ -26,18 +32,20 @@ export async function findGroupByAnimeId(
 export async function createSeasonGroup(params: {
   displayTitle: string;
   representativeAnimeId: number;
-  isCompleted: boolean;
+  watchStatus: WatchStatus;
   userScore: number | null;
+  notes?: string | null;
 }): Promise<number> {
   const db = await getDb();
   const result = await db.execute(
-    `INSERT INTO season_groups (display_title, representative_anime_id, is_completed, user_score)
-     VALUES (?, ?, ?, ?)`,
+    `INSERT INTO season_groups (display_title, representative_anime_id, watch_status, user_score, notes)
+     VALUES (?, ?, ?, ?, ?)`,
     [
       params.displayTitle,
       params.representativeAnimeId,
-      params.isCompleted ? 1 : 0,
+      params.watchStatus,
       params.userScore,
+      params.notes ?? null,
     ],
   );
   return result.lastInsertId as number;
@@ -83,13 +91,22 @@ const SORT_ORDER_BY: Record<LibrarySortKey, string> = {
   most_episodes: "a.episodes DESC",
   release_year: "a.year DESC",
   popularity: "a.popularity ASC",
+  // Surfaces what's actively being watched first, rather than alphabetical.
+  watch_status: `CASE sg.watch_status
+    WHEN 'watching' THEN 1
+    WHEN 'on_hold' THEN 2
+    WHEN 'plan_to_watch' THEN 3
+    WHEN 'completed' THEN 4
+    WHEN 'dropped' THEN 5
+    ELSE 6
+  END ASC`,
 };
 
 export async function getLibraryCards(
   params: LibraryQueryParams = {},
 ): Promise<SeasonGroupCard[]> {
   const db = await getDb();
-  const { sortBy = "recently_added", filters = {}, searchQuery } = params;
+  const { sortBy = "recently_added", filters = {}, searchQuery, limit } = params;
 
   let joinClauses = `
     LEFT JOIN anime a ON a.anime_id = sg.representative_anime_id
@@ -112,8 +129,9 @@ export async function getLibraryCards(
   const whereClauses: string[] = [];
   const whereValues: (string | number)[] = [];
 
-  if (filters.completedOnly) {
-    whereClauses.push("sg.is_completed = 1");
+  if (filters.watchStatus) {
+    whereClauses.push("sg.watch_status = ?");
+    whereValues.push(filters.watchStatus);
   }
   if (filters.favoriteOnly) {
     whereClauses.push("sg.is_favorite = 1");
@@ -139,13 +157,15 @@ export async function getLibraryCards(
     ? `WHERE ${whereClauses.join(" AND ")}`
     : "";
   const orderBySql = SORT_ORDER_BY[sortBy] ?? SORT_ORDER_BY.recently_added;
+  const limitSql = limit ? "LIMIT ?" : "";
+  const limitValues = limit ? [limit] : [];
 
   return db.select<SeasonGroupCard[]>(
     `
     SELECT
       sg.id AS id,
       sg.display_title AS display_title,
-      sg.is_completed AS is_completed,
+      sg.watch_status AS watch_status,
       sg.user_score AS user_score,
       sg.is_favorite AS is_favorite,
       a.poster_url AS poster_url,
@@ -158,8 +178,9 @@ export async function getLibraryCards(
     ${joinClauses}
     ${whereSql}
     ORDER BY ${orderBySql}
+    ${limitSql}
   `,
-    [...joinValues, ...whereValues],
+    [...joinValues, ...whereValues, ...limitValues],
   );
 }
 
@@ -201,6 +222,17 @@ export async function toggleFavorite(seasonGroupId: number): Promise<void> {
   await db.execute(
     "UPDATE season_groups SET is_favorite = 1 - is_favorite, updated_at = datetime('now') WHERE id = ?",
     [seasonGroupId],
+  );
+}
+
+export async function updateWatchStatus(
+  seasonGroupId: number,
+  status: WatchStatus,
+): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE season_groups SET watch_status = ?, updated_at = datetime('now') WHERE id = ?",
+    [status, seasonGroupId],
   );
 }
 
@@ -281,7 +313,7 @@ export async function getSeasonGroupDetail(
   return {
     id: group.id,
     display_title: group.display_title,
-    is_completed: group.is_completed,
+    watch_status: group.watch_status,
     user_score: group.user_score,
     is_favorite: group.is_favorite,
     notes: group.notes,

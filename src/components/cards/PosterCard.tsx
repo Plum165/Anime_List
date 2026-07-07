@@ -51,7 +51,7 @@ export function PosterCard({ card, variant = "grid" }: PosterCardProps) {
           </p>
           {meta}
         </div>
-        <StatusChip isCompleted={card.is_completed === 1} />
+        <StatusChip status={card.watch_status} />
       </Card>
     );
   }
@@ -62,12 +62,7 @@ export function PosterCard({ card, variant = "grid" }: PosterCardProps) {
         onClick={() => navigate(`/details/${card.id}`)}
         className="cursor-pointer overflow-hidden"
       >
-        <div
-          className={cn(
-            "w-full bg-[var(--color-bg-overlay)]",
-            variant === "compact" ? "aspect-[2/3]" : "aspect-[2/3]",
-          )}
-        >
+        <div className="w-full bg-[var(--color-bg-overlay)] aspect-[2/3]">
           {posterSrc && (
             <img
               src={posterSrc}

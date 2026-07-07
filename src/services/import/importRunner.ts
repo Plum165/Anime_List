@@ -129,7 +129,11 @@ async function importOneRow(
   }
 
   const { seasonGroupId } = await resolveSeasonGroup(chain, relations, {
-    isCompleted: row.source_watched === 1,
+    // The import pipeline only ever has binary Watched 1/0 signal from the
+    // source spreadsheet — mapped into the richer enum's two clearest
+    // buckets; users can manually reclassify into Watching/Dropped/On Hold
+    // afterward via Edit.
+    watchStatus: row.source_watched === 1 ? "completed" : "plan_to_watch",
     userScore: row.source_rating,
   });
 

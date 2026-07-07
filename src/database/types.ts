@@ -40,11 +40,18 @@ export interface StudioRow {
   name: string;
 }
 
+export type WatchStatus =
+  | "watching"
+  | "completed"
+  | "plan_to_watch"
+  | "dropped"
+  | "on_hold";
+
 export interface SeasonGroupRow {
   id: number;
   display_title: string;
   representative_anime_id: number | null;
-  is_completed: 0 | 1;
+  watch_status: WatchStatus;
   user_score: number | null;
   is_favorite: 0 | 1;
   notes: string | null;
@@ -113,7 +120,7 @@ export interface SeasonMemberDetail {
 export interface SeasonGroupDetail {
   id: number;
   display_title: string;
-  is_completed: 0 | 1;
+  watch_status: WatchStatus;
   user_score: number | null;
   is_favorite: 0 | 1;
   notes: string | null;
@@ -198,7 +205,7 @@ export interface SettingRow {
 export interface SeasonGroupCard {
   id: number;
   display_title: string;
-  is_completed: 0 | 1;
+  watch_status: WatchStatus;
   user_score: number | null;
   is_favorite: 0 | 1;
   poster_url: string | null;
@@ -216,7 +223,8 @@ export type LibrarySortKey =
   | "lowest_rated"
   | "most_episodes"
   | "release_year"
-  | "popularity";
+  | "popularity"
+  | "watch_status";
 
 export interface LibraryFilters {
   genre?: string;
@@ -224,7 +232,7 @@ export interface LibraryFilters {
   year?: number;
   minUserScore?: number;
   minMalScore?: number;
-  completedOnly?: boolean;
+  watchStatus?: WatchStatus;
   favoriteOnly?: boolean;
 }
 
@@ -232,6 +240,7 @@ export interface LibraryQueryParams {
   sortBy?: LibrarySortKey;
   filters?: LibraryFilters;
   searchQuery?: string;
+  limit?: number;
 }
 
 export interface FilterOptions {

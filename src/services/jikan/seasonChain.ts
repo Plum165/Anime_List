@@ -18,8 +18,12 @@ async function fetchFullCached(malId: number): Promise<AnimeMetadata> {
   const cached = await getAnimeById(malId);
   if (cached?.raw_json) {
     const parsed = JSON.parse(cached.raw_json) as AnimeMetadata | JikanAnime;
-    return "malId" in parsed ? parsed : mapJikanAnime(parsed);
+    const anime = "malId" in parsed ? parsed : mapJikanAnime(parsed);
+    if (anime.relations && anime.relations.length > 0) {
+      return anime;
+    }
   }
+
   const anime = await metadataService.getAnimeByMalId(malId);
   await upsertAnime(anime);
   return anime;

@@ -5,9 +5,9 @@ import type { AnimeMetadata, AnimeRecommendationMetadata } from "../types/AnimeM
 import type { MetadataProvider } from "./MetadataProvider";
 
 const ANILIST_URL = "https://graphql.anilist.co";
-const REQUEST_TIMEOUT_MS = 20_000;
+const REQUEST_TIMEOUT_MS = 8_000;
 
-const MEDIA_FIELDS = `
+const BASIC_MEDIA_FIELDS = `
   id
   idMal
   title { romaji english native }
@@ -29,6 +29,10 @@ const MEDIA_FIELDS = `
   bannerImage
   genres
   studios(isMain: true) { nodes { id name } }
+`;
+
+const MEDIA_FIELDS = `
+  ${BASIC_MEDIA_FIELDS}
   relations { edges { relationType node { id idMal title { romaji english native } coverImage { large extraLarge } } } }
   recommendations(sort: RATING_DESC, perPage: 10) {
     nodes {
@@ -85,7 +89,7 @@ export class AniListProvider implements MetadataProvider {
     const data = await requestGraphql<{ Page: { media: AniListMedia[] } }>(
       `query SearchAnime($search: String!, $limit: Int!) {
         Page(page: 1, perPage: $limit) {
-          media(search: $search, type: ANIME) { ${MEDIA_FIELDS} }
+          media(search: $search, type: ANIME) { ${BASIC_MEDIA_FIELDS} }
         }
       }`,
       { search: query, limit },

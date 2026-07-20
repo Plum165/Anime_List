@@ -9,8 +9,8 @@ import type {
 } from "./types";
 
 const BASE_URL = "https://api.jikan.moe/v4";
-const MAX_RETRIES = 5;
-const REQUEST_TIMEOUT_MS = 20_000;
+const MAX_RETRIES = 2;
+const REQUEST_TIMEOUT_MS = 6_000;
 
 async function fetchWithTimeout(url: string): Promise<Response> {
   const controller = new AbortController();

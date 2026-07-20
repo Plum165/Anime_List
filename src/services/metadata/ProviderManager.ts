@@ -3,6 +3,7 @@ import type { AnimeMetadata, AnimeRecommendationMetadata } from "./types/AnimeMe
 import type { MetadataProvider } from "./providers/MetadataProvider";
 
 type ProviderTask<T> = (provider: MetadataProvider) => Promise<T>;
+const PROVIDER_TIMEOUT_MS = 10_000;
 
 interface ProviderHealth {
   failures: number;
@@ -16,9 +17,7 @@ export class ProviderManager {
   constructor(private readonly providers: MetadataProvider[]) {}
 
   searchAnime(query: string, limit = 5): Promise<AnimeMetadata[]> {
-    return this.runWithFallback("searchAnime", (provider) => provider.searchAnime(query, limit), {
-      treatEmptyAsFailure: true,
-    });
+    return this.runSearchRace(query, limit);
   }
 
   getAnimeByMalId(malId: number): Promise<AnimeMetadata> {
@@ -55,7 +54,7 @@ export class ProviderManager {
     for (const provider of this.providers) {
       const startedAt = performance.now();
       try {
-        const result = await task(provider);
+        const result = await this.withTimeout(task(provider), provider.id, operation);
         if (options.treatEmptyAsFailure && Array.isArray(result) && result.length === 0) {
           throw new MetadataProviderError("Provider returned no results.", provider.id, true);
         }
@@ -72,6 +71,70 @@ export class ProviderManager {
     throw new Error(
       "All metadata providers failed. Please check your internet connection and try again later.",
     );
+  }
+
+  private async runSearchRace(query: string, limit: number): Promise<AnimeMetadata[]> {
+    const operation = "searchAnime";
+    const errors: unknown[] = [];
+
+    return new Promise<AnimeMetadata[]>((resolve, reject) => {
+      let settled = false;
+      let completed = 0;
+
+      for (const provider of this.providers) {
+        const startedAt = performance.now();
+        this.withTimeout(provider.searchAnime(query, limit), provider.id, operation)
+          .then((result) => {
+            if (result.length === 0) {
+              throw new MetadataProviderError("Provider returned no results.", provider.id, true);
+            }
+            this.recordSuccess(provider.id);
+            this.log(operation, provider.id, startedAt, "success", errors.length > 0);
+            if (!settled) {
+              settled = true;
+              resolve(result);
+            }
+          })
+          .catch((error) => {
+            errors.push(error);
+            this.recordFailure(provider.id);
+            this.log(operation, provider.id, startedAt, "failure", errors.length > 1, error);
+          })
+          .finally(() => {
+            completed += 1;
+            if (!settled && completed === this.providers.length) {
+              reject(
+                new Error(
+                  "All metadata providers failed. Please check your internet connection and try again later.",
+                ),
+              );
+            }
+          });
+      }
+    });
+  }
+
+  private withTimeout<T>(
+    promise: Promise<T>,
+    providerId: string,
+    operation: string,
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timeoutId = window.setTimeout(() => {
+        reject(
+          new MetadataProviderError(
+            `${providerId} timed out while running ${operation}.`,
+            providerId as MetadataProviderError["providerId"],
+            true,
+          ),
+        );
+      }, PROVIDER_TIMEOUT_MS);
+
+      promise
+        .then(resolve)
+        .catch(reject)
+        .finally(() => window.clearTimeout(timeoutId));
+    });
   }
 
   private recordSuccess(providerId: string): void {

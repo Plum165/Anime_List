@@ -5,30 +5,33 @@ import {
   createSeasonGroup,
   findGroupByAnimeId,
 } from "../../database/queries/seasonGroupQueries";
-import { getAnimeFull } from "./client";
+import { metadataService } from "../metadata/MetadataService";
+import { mapJikanAnime } from "../metadata/mappers/jikanMapper";
+import type { AnimeMetadata } from "../metadata/types/AnimeMetadata";
 import type { JikanAnime } from "./types";
 import type { WatchStatus } from "../../database/types";
 
 const MAX_CHAIN_HOPS = 50;
 
 /** Checks the local `anime` cache before hitting the network. */
-async function fetchFullCached(malId: number): Promise<JikanAnime> {
+async function fetchFullCached(malId: number): Promise<AnimeMetadata> {
   const cached = await getAnimeById(malId);
   if (cached?.raw_json) {
-    return JSON.parse(cached.raw_json) as JikanAnime;
+    const parsed = JSON.parse(cached.raw_json) as AnimeMetadata | JikanAnime;
+    return "malId" in parsed ? parsed : mapJikanAnime(parsed);
   }
-  const anime = await getAnimeFull(malId);
+  const anime = await metadataService.getAnimeByMalId(malId);
   await upsertAnime(anime);
   return anime;
 }
 
 function findRelationTarget(
-  anime: JikanAnime,
+  anime: AnimeMetadata,
   relation: "Prequel" | "Sequel",
 ): { malId: number; relation: string } | null {
   const match = anime.relations?.find((r) => r.relation === relation);
   const entry = match?.entry.find((e) => e.type === "anime");
-  return entry ? { malId: entry.mal_id, relation } : null;
+  return entry ? { malId: entry.malId, relation } : null;
 }
 
 /**
@@ -39,11 +42,11 @@ function findRelationTarget(
 export async function walkSeasonChain(
   startMalId: number,
   visited: Set<number>,
-): Promise<{ chain: JikanAnime[]; relations: (string | null)[] } | null> {
+): Promise<{ chain: AnimeMetadata[]; relations: (string | null)[] } | null> {
   if (visited.has(startMalId)) return null;
 
   let earliest = await fetchFullCached(startMalId);
-  const local = new Set<number>([earliest.mal_id]);
+  const local = new Set<number>([earliest.malId]);
 
   for (let hops = 0; hops < MAX_CHAIN_HOPS; hops += 1) {
     const prequel = findRelationTarget(earliest, "Prequel");
@@ -51,10 +54,10 @@ export async function walkSeasonChain(
       break;
     }
     earliest = await fetchFullCached(prequel.malId);
-    local.add(earliest.mal_id);
+    local.add(earliest.malId);
   }
 
-  const chain: JikanAnime[] = [earliest];
+  const chain: AnimeMetadata[] = [earliest];
   const relations: (string | null)[] = [null];
   let node = earliest;
 
@@ -64,7 +67,7 @@ export async function walkSeasonChain(
       break;
     }
     node = await fetchFullCached(sequel.malId);
-    local.add(node.mal_id);
+    local.add(node.malId);
     chain.push(node);
     relations.push(sequel.relation);
   }
@@ -74,13 +77,13 @@ export async function walkSeasonChain(
   return { chain, relations };
 }
 
-function pickRepresentative(chain: JikanAnime[]): JikanAnime {
+function pickRepresentative(chain: AnimeMetadata[]): AnimeMetadata {
   return chain.find((a) => a.type === "TV") ?? chain[0];
 }
 
 /** English title when MAL has one, falling back to the default (often romaji) title. */
-function preferredTitle(anime: JikanAnime): string {
-  return anime.title_english || anime.title;
+function preferredTitle(anime: AnimeMetadata): string {
+  return anime.titleEnglish || anime.title;
 }
 
 export interface ResolveSeasonGroupResult {
@@ -104,7 +107,7 @@ export interface ResolveSeasonGroupResult {
  * previous attempt partially completed.
  */
 export async function resolveSeasonGroup(
-  chain: JikanAnime[],
+  chain: AnimeMetadata[],
   relations: (string | null)[],
   userData: { watchStatus: WatchStatus; userScore: number | null },
 ): Promise<ResolveSeasonGroupResult> {
@@ -112,7 +115,7 @@ export async function resolveSeasonGroup(
 
   let existingGroupId: number | null = null;
   for (const anime of chain) {
-    existingGroupId = await findGroupByAnimeId(anime.mal_id);
+    existingGroupId = await findGroupByAnimeId(anime.malId);
     if (existingGroupId) break;
   }
 
@@ -127,7 +130,7 @@ export async function resolveSeasonGroup(
     for (let i = 0; i < chain.length; i += 1) {
       const existingMembers = await db.select<{ n: number }[]>(
         "SELECT COUNT(*) as n FROM season_group_members WHERE anime_id = ?",
-        [chain[i].mal_id],
+        [chain[i].malId],
       );
       if (existingMembers[0]?.n) continue;
       const nextOrder = await db.select<{ max_order: number | null }[]>(
@@ -136,7 +139,7 @@ export async function resolveSeasonGroup(
       );
       await addSeasonGroupMember({
         seasonGroupId,
-        animeId: chain[i].mal_id,
+        animeId: chain[i].malId,
         sequenceOrder: (nextOrder[0]?.max_order ?? -1) + 1,
         relationToPrevious: relations[i],
       });
@@ -145,14 +148,14 @@ export async function resolveSeasonGroup(
     const representative = pickRepresentative(chain);
     seasonGroupId = await createSeasonGroup({
       displayTitle: preferredTitle(representative),
-      representativeAnimeId: representative.mal_id,
+      representativeAnimeId: representative.malId,
       watchStatus: userData.watchStatus,
       userScore: userData.userScore,
     });
     for (let i = 0; i < chain.length; i += 1) {
       await addSeasonGroupMember({
         seasonGroupId,
-        animeId: chain[i].mal_id,
+        animeId: chain[i].malId,
         sequenceOrder: i,
         relationToPrevious: relations[i],
       });

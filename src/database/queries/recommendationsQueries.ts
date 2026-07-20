@@ -1,6 +1,6 @@
 import { getDb } from "../client";
 import type { RecommendationRow } from "../types";
-import type { JikanRecommendationEntry } from "../../services/jikan/types";
+import type { AnimeRecommendationMetadata } from "../../services/metadata/types/AnimeMetadata";
 
 export async function getCachedRecommendations(
   animeId: number,
@@ -14,7 +14,7 @@ export async function getCachedRecommendations(
 
 export async function saveRecommendations(
   animeId: number,
-  recommendations: JikanRecommendationEntry[],
+  recommendations: AnimeRecommendationMetadata[],
 ): Promise<void> {
   const db = await getDb();
   for (const rec of recommendations) {
@@ -28,9 +28,9 @@ export async function saveRecommendations(
          fetched_at = excluded.fetched_at`,
       [
         animeId,
-        rec.entry.mal_id,
-        rec.entry.title,
-        rec.entry.images.jpg.image_url,
+        rec.malId,
+        rec.title,
+        rec.posterUrl,
         rec.votes,
       ],
     );

@@ -27,12 +27,15 @@ import { AddToCollectionDialog } from "../../components/dialogs/AddToCollectionD
 import { AddEditAnimeDialog } from "../../components/dialogs/AddEditAnimeDialog";
 import { useSeasonGroupDetail } from "../../hooks/useSeasonGroupDetail";
 import { deleteAnimeEntry } from "../../services/manualEntry/manualEntryService";
+import { mapJikanAnime } from "../../services/metadata/mappers/jikanMapper";
+import type { AnimeMetadata } from "../../services/metadata/types/AnimeMetadata";
 import type { JikanAnime } from "../../services/jikan/types";
 
-function parseRelations(rawJson: string | null): JikanAnime["relations"] {
+function parseRelations(rawJson: string | null): AnimeMetadata["relations"] {
   if (!rawJson) return [];
   try {
-    return (JSON.parse(rawJson) as JikanAnime).relations ?? [];
+    const parsed = JSON.parse(rawJson) as AnimeMetadata | JikanAnime;
+    return ("malId" in parsed ? parsed : mapJikanAnime(parsed)).relations ?? [];
   } catch {
     return [];
   }

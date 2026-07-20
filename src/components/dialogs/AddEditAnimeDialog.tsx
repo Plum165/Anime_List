@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dialog } from "../ui/Dialog";
 import { Button } from "../ui/Button";
-import { searchAnime } from "../../services/jikan/client";
+import { metadataService } from "../../services/metadata/MetadataService";
 import {
   createManualAnimeEntry,
   createMatchedAnimeEntry,
@@ -9,7 +9,7 @@ import {
 } from "../../services/manualEntry/manualEntryService";
 import { getSeasonGroupDetail } from "../../database/queries/seasonGroupQueries";
 import type { WatchStatus } from "../../database/types";
-import type { JikanAnime } from "../../services/jikan/types";
+import type { AnimeMetadata } from "../../services/metadata/types/AnimeMetadata";
 
 const STATUS_OPTIONS: { value: WatchStatus; label: string }[] = [
   { value: "watching", label: "Watching" },
@@ -45,8 +45,8 @@ export function AddEditAnimeDialog({
   const [isSynthetic, setIsSynthetic] = useState(true);
   const [representativeAnimeId, setRepresentativeAnimeId] = useState<number | null>(null);
 
-  const [searchResults, setSearchResults] = useState<JikanAnime[] | null>(null);
-  const [selectedMatch, setSelectedMatch] = useState<JikanAnime | null>(null);
+  const [searchResults, setSearchResults] = useState<AnimeMetadata[] | null>(null);
+  const [selectedMatch, setSelectedMatch] = useState<AnimeMetadata | null>(null);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -88,7 +88,7 @@ export function AddEditAnimeDialog({
     setSearching(true);
     setMessage(null);
     try {
-      const results = await searchAnime(title.trim(), 5);
+      const results = await metadataService.searchAnime(title.trim(), 5);
       setSearchResults(results);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Search failed.");
@@ -97,10 +97,10 @@ export function AddEditAnimeDialog({
     }
   }
 
-  function pickMatch(anime: JikanAnime) {
+  function pickMatch(anime: AnimeMetadata) {
     setSelectedMatch(anime);
     setSearchResults(null);
-    setTitle(anime.title_english || anime.title);
+    setTitle(anime.titleEnglish || anime.title);
     setEpisodes(anime.episodes != null ? String(anime.episodes) : "");
   }
 
@@ -124,7 +124,7 @@ export function AddEditAnimeDialog({
       }
 
       if (selectedMatch) {
-        const result = await createMatchedAnimeEntry(selectedMatch.mal_id, {
+        const result = await createMatchedAnimeEntry(selectedMatch.malId, {
           watchStatus,
           score: parsedScore,
           notes,
@@ -200,11 +200,11 @@ export function AddEditAnimeDialog({
             )}
             {searchResults.map((anime) => (
               <button
-                key={anime.mal_id}
+                key={anime.malId}
                 onClick={() => pickMatch(anime)}
                 className="block w-full rounded-lg px-2 py-1.5 text-left text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-bg-overlay)]"
               >
-                {anime.title_english || anime.title}{" "}
+                {anime.titleEnglish || anime.title}{" "}
                 <span className="text-xs text-[var(--color-text-muted)]">
                   ({anime.year ?? "?"})
                 </span>
@@ -215,7 +215,7 @@ export function AddEditAnimeDialog({
 
         {selectedMatch && (
           <p className="text-xs text-[var(--color-accent-purple)]">
-            Matched: {selectedMatch.title_english || selectedMatch.title} — poster and
+            Matched: {selectedMatch.titleEnglish || selectedMatch.title} — poster and
             episode count will be fetched automatically.
           </p>
         )}

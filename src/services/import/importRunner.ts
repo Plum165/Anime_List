@@ -6,7 +6,7 @@ import {
   updateImportRowMatch,
 } from "../../database/queries/importQueries";
 import { resolveSeasonGroup, walkSeasonChain } from "../jikan/seasonChain";
-import { searchAnime } from "../jikan/client";
+import { metadataService } from "../metadata/MetadataService";
 import type { ImportRowRow } from "../../database/types";
 
 export type ImportProgressCallback = (info: {
@@ -63,7 +63,7 @@ export async function runMatchingPhase(
     onProgress?.({ processed, total: rows.length, currentTitle: row.source_title });
 
     try {
-      const results = await searchAnime(row.source_title, 5);
+      const results = await metadataService.searchAnime(row.source_title, 5);
       if (results.length === 0) {
         await updateImportRowMatch({
           rowId: row.id,
@@ -78,7 +78,7 @@ export async function runMatchingPhase(
         await updateImportRowMatch({
           rowId: row.id,
           matchStatus: score >= AMBIGUOUS_THRESHOLD ? "matched" : "ambiguous",
-          matchedMalId: top.mal_id,
+          matchedMalId: top.malId,
           matchedTitle: top.title,
           matchScore: score,
         });

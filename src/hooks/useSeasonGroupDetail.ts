@@ -6,7 +6,7 @@ import {
   updateTags as updateTagsQuery,
 } from "../database/queries/seasonGroupQueries";
 import { upsertAnime } from "../database/queries/animeQueries";
-import { getAnimeFull } from "../services/jikan/client";
+import { metadataService } from "../services/metadata/MetadataService";
 import type { SeasonGroupDetail } from "../database/types";
 
 export function useSeasonGroupDetail(seasonGroupId: number | undefined) {
@@ -49,7 +49,7 @@ export function useSeasonGroupDetail(seasonGroupId: number | undefined) {
 
   const refreshMetadata = useCallback(async () => {
     if (!detail) return;
-    const fresh = await getAnimeFull(detail.representativeAnime.anime_id);
+    const fresh = await metadataService.getAnimeByMalId(detail.representativeAnime.anime_id);
     await upsertAnime(fresh);
     await refresh();
   }, [detail, refresh]);

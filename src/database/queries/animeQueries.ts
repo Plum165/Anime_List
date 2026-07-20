@@ -1,6 +1,6 @@
 import { getDb } from "../client";
 import type { AnimeRow } from "../types";
-import type { JikanAnime } from "../../services/jikan/types";
+import type { AnimeMetadata } from "../../services/metadata/types/AnimeMetadata";
 
 export async function getAnimeById(animeId: number): Promise<AnimeRow | null> {
   const db = await getDb();
@@ -54,8 +54,8 @@ export async function deleteAnimeRow(animeId: number): Promise<void> {
   await db.execute("DELETE FROM anime WHERE anime_id = ?", [animeId]);
 }
 
-/** Inserts or refreshes an anime's cached Jikan data, plus its genres/studios. */
-export async function upsertAnime(anime: JikanAnime): Promise<void> {
+/** Inserts or refreshes an anime's cached provider metadata, plus its genres/studios. */
+export async function upsertAnime(anime: AnimeMetadata): Promise<void> {
   const db = await getDb();
   const now = new Date().toISOString();
 
@@ -94,28 +94,28 @@ export async function upsertAnime(anime: JikanAnime): Promise<void> {
       jikan_fetched_at = excluded.jikan_fetched_at,
       updated_at = excluded.updated_at`,
     [
-      anime.mal_id,
+      anime.malId,
       anime.title,
-      anime.title_english,
-      anime.title_japanese,
+      anime.titleEnglish,
+      anime.titleJapanese,
       anime.synopsis,
       anime.type,
       anime.source,
       anime.episodes,
       anime.duration,
       anime.status,
-      anime.aired?.from ?? null,
-      anime.aired?.to ?? null,
+      anime.airedFrom,
+      anime.airedTo,
       anime.rating,
       anime.score,
-      anime.scored_by,
+      anime.scoredBy,
       anime.rank,
       anime.popularity,
       anime.season,
       anime.year,
-      anime.images?.jpg?.image_url ?? null,
-      anime.images?.jpg?.large_image_url ?? null,
-      anime.trailer?.youtube_id ?? null,
+      anime.images.poster,
+      anime.images.posterLarge,
+      anime.trailer?.youtubeId ?? null,
       anime.trailer?.url ?? null,
       JSON.stringify(anime),
       now,
@@ -127,26 +127,26 @@ export async function upsertAnime(anime: JikanAnime): Promise<void> {
   for (const genre of anime.genres ?? []) {
     await db.execute(
       "INSERT INTO genres (mal_id, name) VALUES (?, ?) ON CONFLICT(mal_id) DO NOTHING",
-      [genre.mal_id, genre.name],
+      [genre.id, genre.name],
     );
     await db.execute(
       `INSERT INTO anime_genres (anime_id, genre_id)
        SELECT ?, id FROM genres WHERE mal_id = ?
        ON CONFLICT DO NOTHING`,
-      [anime.mal_id, genre.mal_id],
+      [anime.malId, genre.id],
     );
   }
 
   for (const studio of anime.studios ?? []) {
     await db.execute(
       "INSERT INTO studios (mal_id, name) VALUES (?, ?) ON CONFLICT(mal_id) DO NOTHING",
-      [studio.mal_id, studio.name],
+      [studio.id, studio.name],
     );
     await db.execute(
       `INSERT INTO anime_studios (anime_id, studio_id)
        SELECT ?, id FROM studios WHERE mal_id = ?
        ON CONFLICT DO NOTHING`,
-      [anime.mal_id, studio.mal_id],
+      [anime.malId, studio.id],
     );
   }
 }

@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: asset: http://asset.localhost https://cdn.myanimelist.net https://api.jikan.moe; connect-src 'self' https://api.jikan.moe https://cdn.myanimelist.net; frame-src https://www.youtube.com",
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: asset: http://asset.localhost https://cdn.myanimelist.net https://api.jikan.moe https://s4.anilist.co; connect-src 'self' https://api.jikan.moe https://cdn.myanimelist.net https://graphql.anilist.co; frame-src https://www.youtube.com",
       "assetProtocol": {
         "enable": true,
         "scope": ["$APPDATA/artwork/**"]

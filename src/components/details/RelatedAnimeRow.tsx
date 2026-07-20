@@ -1,9 +1,9 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SectionTitle } from "../ui/SectionTitle";
-import type { JikanRelation } from "../../services/jikan/types";
+import type { AnimeMetadata } from "../../services/metadata/types/AnimeMetadata";
 
 interface RelatedAnimeRowProps {
-  relations: JikanRelation[];
+  relations: AnimeMetadata["relations"];
 }
 
 /** Everything except Prequel/Sequel, which are already shown via SeasonList. */
@@ -24,8 +24,10 @@ export function RelatedAnimeRow({ relations }: RelatedAnimeRowProps) {
       <div className="flex gap-3 overflow-x-auto pb-2">
         {items.map((item) => (
           <button
-            key={`${item.relation}-${item.mal_id}`}
-            onClick={() => openUrl(item.url)}
+            key={`${item.relation}-${item.malId}`}
+            onClick={() =>
+              openUrl(item.url ?? `https://myanimelist.net/anime/${item.malId}`)
+            }
             className="w-36 shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-3 text-left transition-colors hover:bg-[var(--color-bg-overlay)]"
           >
             <p className="text-xs text-[var(--color-text-muted)]">{item.relation}</p>

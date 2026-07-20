@@ -5,7 +5,7 @@ import {
   getCachedRecommendations,
   saveRecommendations,
 } from "../../database/queries/recommendationsQueries";
-import { getRecommendations } from "../../services/jikan/client";
+import { metadataService } from "../../services/metadata/MetadataService";
 import type { RecommendationRow } from "../../database/types";
 
 interface RecommendationsRowProps {
@@ -24,7 +24,7 @@ export function RecommendationsRow({ animeId }: RecommendationsRowProps) {
       let cached = await getCachedRecommendations(animeId);
       if (cached.length === 0) {
         try {
-          const fetched = await getRecommendations(animeId);
+          const fetched = await metadataService.getRecommendations(animeId);
           if (fetched.length > 0) {
             await saveRecommendations(animeId, fetched);
             cached = await getCachedRecommendations(animeId);

@@ -4,6 +4,7 @@ import type { MetadataProvider } from "./providers/MetadataProvider";
 
 type ProviderTask<T> = (provider: MetadataProvider) => Promise<T>;
 const PROVIDER_TIMEOUT_MS = 10_000;
+const ALL_PROVIDERS_COOLDOWN_MS = 60_000;
 
 interface ProviderHealth {
   failures: number;
@@ -13,6 +14,7 @@ interface ProviderHealth {
 
 export class ProviderManager {
   private readonly health = new Map<string, ProviderHealth>();
+  private allProvidersCooldownUntil = 0;
 
   constructor(private readonly providers: MetadataProvider[]) {}
 
@@ -49,6 +51,7 @@ export class ProviderManager {
     task: ProviderTask<T>,
     options: { treatEmptyAsFailure?: boolean } = {},
   ): Promise<T> {
+    this.throwIfCoolingDown();
     const errors: unknown[] = [];
 
     for (const provider of this.providers) {
@@ -68,12 +71,11 @@ export class ProviderManager {
       }
     }
 
-    throw new Error(
-      "All metadata providers failed. Please check your internet connection and try again later.",
-    );
+    throw this.startCooldownError();
   }
 
   private async runSearchRace(query: string, limit: number): Promise<AnimeMetadata[]> {
+    this.throwIfCoolingDown();
     const operation = "searchAnime";
     const errors: unknown[] = [];
 
@@ -103,15 +105,36 @@ export class ProviderManager {
           .finally(() => {
             completed += 1;
             if (!settled && completed === this.providers.length) {
-              reject(
-                new Error(
-                  "All metadata providers failed. Please check your internet connection and try again later.",
-                ),
-              );
+              reject(this.startCooldownError());
             }
           });
       }
     });
+  }
+
+  private throwIfCoolingDown(): void {
+    const remainingMs = this.allProvidersCooldownUntil - Date.now();
+    if (remainingMs <= 0) return;
+
+    throw new Error(
+      `Metadata providers are cooling down after connection failures. Please try again in about ${this.formatWait(remainingMs)}.`,
+    );
+  }
+
+  private startCooldownError(): Error {
+    this.allProvidersCooldownUntil = Date.now() + ALL_PROVIDERS_COOLDOWN_MS;
+    return new Error(
+      `All metadata providers failed. Please check your internet connection and try again in about ${this.formatWait(
+        ALL_PROVIDERS_COOLDOWN_MS,
+      )}.`,
+    );
+  }
+
+  private formatWait(ms: number): string {
+    const seconds = Math.max(1, Math.ceil(ms / 1000));
+    if (seconds < 60) return `${seconds} seconds`;
+    const minutes = Math.ceil(seconds / 60);
+    return `${minutes} minute${minutes === 1 ? "" : "s"}`;
   }
 
   private withTimeout<T>(

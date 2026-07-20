@@ -50,6 +50,7 @@ export default function DetailsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   async function handleDelete() {
@@ -108,12 +109,21 @@ export default function DetailsPage() {
           disabled={refreshing}
           onClick={async () => {
             setRefreshing(true);
-            await refreshMetadata();
-            setRefreshing(false);
+            setRefreshMessage(null);
+            try {
+              await refreshMetadata();
+              setRefreshMessage("Metadata refreshed.");
+            } catch (error) {
+              setRefreshMessage(
+                error instanceof Error ? error.message : "Metadata refresh failed.",
+              );
+            } finally {
+              setRefreshing(false);
+            }
           }}
         >
           <RefreshCw className="h-4 w-4" />
-          Refresh metadata
+          {refreshing ? "Refreshing..." : "Refresh metadata"}
         </Button>
         <Button variant="outline" onClick={() => openUrl(malUrl)}>
           <ExternalLink className="h-4 w-4" />
@@ -139,6 +149,10 @@ export default function DetailsPage() {
           {deleting ? "Deleting..." : "Delete"}
         </Button>
       </div>
+
+      {refreshMessage && (
+        <p className="text-xs text-[var(--color-text-muted)]">{refreshMessage}</p>
+      )}
 
       {anime.synopsis && (
         <div className="space-y-2">

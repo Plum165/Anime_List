@@ -6,9 +6,13 @@ import {
   updateImportRowMatch,
 } from "../../database/queries/importQueries";
 import { upsertAnime } from "../../database/queries/animeQueries";
-import { resolveSeasonGroup, walkSeasonChain } from "../jikan/seasonChain";
+import {
+  resolveSeasonGroup,
+  resolveSingleAnimeSeasonGroup,
+  walkSeasonChain,
+} from "../jikan/seasonChain";
 import { metadataService } from "../metadata/MetadataService";
-import type { ImportRowRow } from "../../database/types";
+import type { ImportRowRow, WatchStatus } from "../../database/types";
 
 export type ImportProgressCallback = (info: {
   processed: number;
@@ -106,38 +110,46 @@ export async function runMatchingPhase(
 async function importOneRow(
   row: ImportRowRow,
   visited: Set<number>,
+  groupRelatedSeasons: boolean,
 ): Promise<void> {
   if (!row.matched_mal_id) return;
 
-  const walked = await walkSeasonChain(row.matched_mal_id, visited);
-  const chain = walked?.chain ?? [];
-  const relations = walked?.relations ?? [];
-
-  if (chain.length === 0) {
-    // Already visited by an earlier row in this run; re-walk without the
-    // shared visited set so this row still resolves to the right group.
-    const solo = await walkSeasonChain(row.matched_mal_id, new Set());
-    if (!solo) {
-      await updateImportRowChain({
-        rowId: row.id,
-        chainStatus: "error",
-        errorMessage: "Season chain could not be resolved.",
-        incrementRetry: true,
-      });
-      return;
-    }
-    chain.push(...solo.chain);
-    relations.push(...solo.relations);
-  }
-
-  const { seasonGroupId } = await resolveSeasonGroup(chain, relations, {
-    // The import pipeline only ever has binary Watched 1/0 signal from the
-    // source spreadsheet — mapped into the richer enum's two clearest
-    // buckets; users can manually reclassify into Watching/Dropped/On Hold
-    // afterward via Edit.
+  const userData: { watchStatus: WatchStatus; userScore: number | null } = {
     watchStatus: row.source_watched === 1 ? "completed" : "plan_to_watch",
     userScore: row.source_rating,
-  });
+  };
+
+  let seasonGroupId: number;
+
+  if (!groupRelatedSeasons) {
+    const anime = await metadataService.getAnimeByMalId(row.matched_mal_id);
+    const result = await resolveSingleAnimeSeasonGroup(anime, userData);
+    seasonGroupId = result.seasonGroupId;
+  } else {
+    const walked = await walkSeasonChain(row.matched_mal_id, visited);
+    const chain = walked?.chain ?? [];
+    const relations = walked?.relations ?? [];
+
+    if (chain.length === 0) {
+      // Already visited by an earlier row in this run; re-walk without the
+      // shared visited set so this row still resolves to the right group.
+      const solo = await walkSeasonChain(row.matched_mal_id, new Set());
+      if (!solo) {
+        await updateImportRowChain({
+          rowId: row.id,
+          chainStatus: "error",
+          errorMessage: "Season chain could not be resolved.",
+          incrementRetry: true,
+        });
+        return;
+      }
+      chain.push(...solo.chain);
+      relations.push(...solo.relations);
+    }
+
+    const result = await resolveSeasonGroup(chain, relations, userData);
+    seasonGroupId = result.seasonGroupId;
+  }
 
   await updateImportRowChain({
     rowId: row.id,
@@ -149,6 +161,7 @@ async function importOneRow(
 /** Step 4 (Import): walks season chains and writes season_groups for every resolvable row. */
 export async function runImportPhase(
   importJobId: number,
+  groupRelatedSeasons: boolean,
   onProgress?: ImportProgressCallback,
 ): Promise<void> {
   const rows = (await getUnresolvedImportRows(importJobId)).filter(
@@ -162,7 +175,7 @@ export async function runImportPhase(
     onProgress?.({ processed, total: rows.length, currentTitle: row.source_title });
 
     try {
-      await importOneRow(row, visited);
+      await importOneRow(row, visited, groupRelatedSeasons);
     } catch (error) {
       await updateImportRowChain({
         rowId: row.id,

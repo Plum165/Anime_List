@@ -48,6 +48,7 @@ export function AddEditAnimeDialog({
 
   const [searchResults, setSearchResults] = useState<AnimeMetadata[] | null>(null);
   const [selectedMatch, setSelectedMatch] = useState<AnimeMetadata | null>(null);
+  const [groupRelatedSeasons, setGroupRelatedSeasons] = useState(true);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -126,11 +127,15 @@ export function AddEditAnimeDialog({
 
       if (selectedMatch) {
         await upsertAnime(selectedMatch);
-        const result = await createMatchedAnimeEntry(selectedMatch.malId, {
-          watchStatus,
-          score: parsedScore,
-          notes,
-        });
+        const result = await createMatchedAnimeEntry(
+          selectedMatch.malId,
+          {
+            watchStatus,
+            score: parsedScore,
+            notes,
+          },
+          groupRelatedSeasons,
+        );
         if (result.isDuplicate) {
           setMessage("This anime is already in your library.");
         }
@@ -220,6 +225,23 @@ export function AddEditAnimeDialog({
             Matched: {selectedMatch.titleEnglish || selectedMatch.title} — poster and
             episode count will be fetched automatically.
           </p>
+        )}
+
+        {selectedMatch && (
+          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-overlay)] p-3 text-sm text-[var(--color-text-primary)]">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={groupRelatedSeasons}
+                onChange={(event) => setGroupRelatedSeasons(event.target.checked)}
+                className="h-4 w-4 rounded border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-accent-purple)]"
+              />
+              Group related seasons into the same entry
+            </label>
+            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+              Disable this if the selected title should remain separate from related series.
+            </p>
+          </div>
         )}
 
         <div className="grid grid-cols-2 gap-3">

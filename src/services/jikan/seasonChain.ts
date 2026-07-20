@@ -81,6 +81,33 @@ function pickRepresentative(chain: AnimeMetadata[]): AnimeMetadata {
   return chain.find((a) => a.type === "TV") ?? chain[0];
 }
 
+export async function resolveSingleAnimeSeasonGroup(
+  anime: AnimeMetadata,
+  userData: { watchStatus: WatchStatus; userScore: number | null },
+): Promise<ResolveSeasonGroupResult> {
+  const existingGroupId = await findGroupByAnimeId(anime.malId);
+  await upsertAnime(anime);
+
+  if (existingGroupId) {
+    return { seasonGroupId: existingGroupId, isDuplicate: true };
+  }
+
+  const seasonGroupId = await createSeasonGroup({
+    displayTitle: preferredTitle(anime),
+    representativeAnimeId: anime.malId,
+    watchStatus: userData.watchStatus,
+    userScore: userData.userScore,
+  });
+  await addSeasonGroupMember({
+    seasonGroupId,
+    animeId: anime.malId,
+    sequenceOrder: 0,
+    relationToPrevious: null,
+  });
+
+  return { seasonGroupId, isDuplicate: false };
+}
+
 /** English title when MAL has one, falling back to the default (often romaji) title. */
 function preferredTitle(anime: AnimeMetadata): string {
   return anime.titleEnglish || anime.title;

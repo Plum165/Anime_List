@@ -21,6 +21,7 @@ export function useImportWizard() {
   const [jobId, setJobId] = useState<number | null>(null);
   const [rows, setRows] = useState<ImportRowRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [groupRelatedSeasons, setGroupRelatedSeasons] = useState(true);
 
   const startJob = useImportProgressStore((s) => s.startJob);
   const updateProgress = useImportProgressStore((s) => s.updateProgress);
@@ -59,14 +60,14 @@ export function useImportWizard() {
     if (!jobId) return;
     setStep("importing");
     startJob(jobId, "importing");
-    await runImportPhase(jobId, ({ processed, total, currentTitle }) => {
+    await runImportPhase(jobId, groupRelatedSeasons, ({ processed, total, currentTitle }) => {
       updateProgress(processed, total, currentTitle);
     });
     await completeImportJob(jobId);
     finishJob();
     setRows(await getImportRows(jobId));
     setStep("summary");
-  }, [jobId, startJob, updateProgress, finishJob]);
+  }, [jobId, groupRelatedSeasons, startJob, updateProgress, finishJob]);
 
   const reset = useCallback(() => {
     setStep("select");
@@ -87,6 +88,8 @@ export function useImportWizard() {
     rows,
     error,
     isRunning,
+    groupRelatedSeasons,
+    setGroupRelatedSeasons,
     selectFile,
     startMatching,
     startImporting,

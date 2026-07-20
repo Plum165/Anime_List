@@ -12,7 +12,12 @@ import {
   updateNotes,
   updateWatchStatus,
 } from "../../database/queries/seasonGroupQueries";
-import { walkSeasonChain, resolveSeasonGroup } from "../jikan/seasonChain";
+import { metadataService } from "../metadata/MetadataService";
+import {
+  walkSeasonChain,
+  resolveSeasonGroup,
+  resolveSingleAnimeSeasonGroup,
+} from "../jikan/seasonChain";
 import type { WatchStatus, SeasonGroupRow } from "../../database/types";
 
 export interface ManualEntryInput {
@@ -57,7 +62,22 @@ export async function createManualAnimeEntry(
 export async function createMatchedAnimeEntry(
   malId: number,
   input: Omit<ManualEntryInput, "title" | "episodes">,
+  groupRelatedSeasons = true,
 ): Promise<{ seasonGroupId: number; isDuplicate: boolean }> {
+  if (!groupRelatedSeasons) {
+    const anime = await metadataService.getAnimeByMalId(malId);
+    const result = await resolveSingleAnimeSeasonGroup(anime, {
+      watchStatus: input.watchStatus,
+      userScore: input.score,
+    });
+
+    if (input.notes) {
+      await updateNotes(result.seasonGroupId, input.notes);
+    }
+
+    return result;
+  }
+
   const walked = await walkSeasonChain(malId, new Set());
   if (!walked) {
     throw new Error("Could not resolve this anime's season chain.");

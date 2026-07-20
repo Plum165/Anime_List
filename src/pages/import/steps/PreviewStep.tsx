@@ -7,6 +7,8 @@ import type { ValidationResult } from "../../../services/import/validate";
 interface PreviewStepProps {
   rows: ParsedRow[];
   validation: ValidationResult | null;
+  groupRelatedSeasons: boolean;
+  onGroupRelatedSeasonsChange: (value: boolean) => void;
   onContinue: () => void;
   onBack: () => void;
 }
@@ -14,6 +16,8 @@ interface PreviewStepProps {
 export function PreviewStep({
   rows,
   validation,
+  groupRelatedSeasons,
+  onGroupRelatedSeasonsChange,
   onContinue,
   onBack,
 }: PreviewStepProps) {
@@ -74,6 +78,21 @@ export function PreviewStep({
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-overlay)] p-4">
+        <label className="flex items-center gap-2 text-sm text-[var(--color-text-primary)]">
+          <input
+            type="checkbox"
+            checked={groupRelatedSeasons}
+            onChange={(event) => onGroupRelatedSeasonsChange(event.target.checked)}
+            className="h-4 w-4 rounded border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-accent-purple)]"
+          />
+          Group related seasons into a single franchise when importing
+        </label>
+        <p className="mt-2 text-xs text-[var(--color-text-muted)]">
+          Disable this if entries like Dragon Ball Z / Super / GT should be imported as separate items.
+        </p>
       </div>
 
       <div className="flex justify-between">

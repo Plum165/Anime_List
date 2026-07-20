@@ -24,6 +24,8 @@ export default function ImportPage() {
         <PreviewStep
           rows={wizard.parsedRows}
           validation={wizard.validation}
+          groupRelatedSeasons={wizard.groupRelatedSeasons}
+          onGroupRelatedSeasonsChange={wizard.setGroupRelatedSeasons}
           onContinue={wizard.startMatching}
           onBack={wizard.reset}
         />

@@ -7,6 +7,7 @@ import {
   createMatchedAnimeEntry,
   updateAnimeEntry,
 } from "../../services/manualEntry/manualEntryService";
+import { upsertAnime } from "../../database/queries/animeQueries";
 import { getSeasonGroupDetail } from "../../database/queries/seasonGroupQueries";
 import type { WatchStatus } from "../../database/types";
 import type { AnimeMetadata } from "../../services/metadata/types/AnimeMetadata";
@@ -124,6 +125,7 @@ export function AddEditAnimeDialog({
       }
 
       if (selectedMatch) {
+        await upsertAnime(selectedMatch);
         const result = await createMatchedAnimeEntry(selectedMatch.malId, {
           watchStatus,
           score: parsedScore,

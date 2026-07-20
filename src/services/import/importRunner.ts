@@ -5,6 +5,7 @@ import {
   updateImportRowChain,
   updateImportRowMatch,
 } from "../../database/queries/importQueries";
+import { upsertAnime } from "../../database/queries/animeQueries";
 import { resolveSeasonGroup, walkSeasonChain } from "../jikan/seasonChain";
 import { metadataService } from "../metadata/MetadataService";
 import type { ImportRowRow } from "../../database/types";
@@ -74,6 +75,7 @@ export async function runMatchingPhase(
         });
       } else {
         const top = results[0];
+        await upsertAnime(top);
         const score = titleSimilarity(row.source_title, top.title);
         await updateImportRowMatch({
           rowId: row.id,

@@ -12,11 +12,11 @@ export interface RateLimiterConfig {
 }
 
 export const DEFAULT_JIKAN_RATE_LIMIT: RateLimiterConfig = {
-  minGapMs: 334,
+  minGapMs: 1_100,
   windowMs: 60_000,
-  maxPerWindow: 60,
-  backoffBaseMs: 1_000,
-  backoffMaxMs: 30_000,
+  maxPerWindow: 45,
+  backoffBaseMs: 2_000,
+  backoffMaxMs: 120_000,
 };
 
 type Task<T> = {

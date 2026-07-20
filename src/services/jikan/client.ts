@@ -10,6 +10,18 @@ import type {
 
 const BASE_URL = "https://api.jikan.moe/v4";
 const MAX_RETRIES = 5;
+const REQUEST_TIMEOUT_MS = 20_000;
+
+async function fetchWithTimeout(url: string): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
 
 async function requestJson<T>(url: string): Promise<T> {
   let attempt = 0;
@@ -17,7 +29,7 @@ async function requestJson<T>(url: string): Promise<T> {
   for (;;) {
     attempt += 1;
     try {
-      const response = await jikanRateLimiter.schedule(() => fetch(url));
+      const response = await jikanRateLimiter.schedule(() => fetchWithTimeout(url));
 
       if (response.status === 429) {
         const retryAfterHeader = response.headers.get("Retry-After");
@@ -27,7 +39,7 @@ async function requestJson<T>(url: string): Promise<T> {
         jikanRateLimiter.reportFailure(retryAfterSeconds);
         if (attempt >= MAX_RETRIES) {
           throw new JikanError(
-            "MyAnimeList's metadata service is rate-limiting requests right now. Please try again in a moment.",
+            "Jikan is rate-limiting metadata requests right now. Please wait a minute and resume the import.",
             429,
             true,
           );
@@ -39,7 +51,7 @@ async function requestJson<T>(url: string): Promise<T> {
         jikanRateLimiter.reportFailure();
         if (attempt >= MAX_RETRIES) {
           throw new JikanError(
-            "MyAnimeList's metadata service is temporarily unavailable. Please try again in a moment.",
+            "Jikan's metadata server is temporarily unavailable. Please resume the import later.",
             response.status,
             true,
           );
@@ -49,7 +61,7 @@ async function requestJson<T>(url: string): Promise<T> {
 
       if (!response.ok) {
         throw new JikanError(
-          `MyAnimeList lookup failed (${response.status}).`,
+          `Jikan metadata lookup failed (${response.status}).`,
           response.status,
           false,
         );
@@ -61,7 +73,7 @@ async function requestJson<T>(url: string): Promise<T> {
       if (error instanceof JikanError) throw error;
       if (attempt >= MAX_RETRIES) {
         throw new JikanError(
-          "Couldn't reach MyAnimeList's metadata service. Check your internet connection and try again.",
+          "Couldn't reach Jikan's metadata server. Check your internet connection, then resume the import.",
           0,
           true,
         );
